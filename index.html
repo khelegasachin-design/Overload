@@ -69,25 +69,6 @@ textarea{font:inherit;width:100%;color:var(--fg);background:var(--bg);border:2px
 .cal .cell{padding:7px 0;font-size:12px;box-shadow:none}
 .cal .cell.yes{background:#3ddc84;border-color:#3ddc84;color:#062012}
 .cal .cell.treat{background:#ffd23f;border-color:#ffd23f;color:#201600}
-.over.load{background:radial-gradient(ellipse 90% 50% at 50% 38%,#1b1a3a,#0a0a12 70%);justify-content:space-between;padding:calc(32px + env(safe-area-inset-top,0px)) 28px calc(32px + env(safe-area-inset-bottom,0px));transition:opacity .45s}
-.over.load.out{opacity:0}
-.brand{display:flex;flex-direction:column;align-items:center;gap:14px}
-.over .logo{width:76px}
-.logo rect{transform-box:fill-box;transform-origin:bottom;animation:grow .7s cubic-bezier(.2,.8,.2,1) both}
-.logo rect:nth-child(2){animation-delay:.12s}.logo rect:nth-child(3){animation-delay:.24s}
-.word{font:900 30px/1 'Nunito Sans',system-ui,sans-serif;letter-spacing:.42em;margin-right:-.42em;color:#fff;animation:fade .8s .35s both}
-.tag{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#8b89ad;animation:fade .8s .55s both}
-.foot{width:100%;max-width:340px;display:flex;flex-direction:column;align-items:center;gap:22px;min-height:120px;justify-content:flex-end;animation:fade .8s .7s both}
-.facts{display:grid;grid-template-columns:repeat(3,1fr);width:100%}
-.facts div+div{border-left:1px solid #ffffff1f}
-.facts span{display:block;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#8b89ad}
-.facts b{font-size:17px;color:#fff}
-.go-btn{width:100%;background:#fff;color:#0a0a12;border:0;border-radius:99px;padding:15px;font-weight:900}
-.go .foot,.go .word,.go .tag,.go .logo rect{animation:none}
-.line{width:200px;height:2px;background:#ffffff1f;border-radius:2px;overflow:hidden}
-.line i{display:block;height:100%;background:linear-gradient(90deg,#7c6cff,#43e0d8);animation:fill 1.6s cubic-bezier(.5,0,.2,1) forwards}
-@keyframes grow{from{transform:scaleY(0)}}
-@keyframes fade{from{opacity:0;transform:translateY(8px)}}
 .over.sheet{overflow-y:auto;justify-content:flex-start;text-align:left;background:#0b0920;padding:calc(16px + env(safe-area-inset-top,0px)) 16px 32px}
 .sheet .wrap{width:100%;max-width:528px}
 .over.sheet svg{width:100%}
@@ -315,19 +296,14 @@ function sfx(kind){if(!S.main.opt.sound)return;try{ac=ac||new(window.AudioContex
  if(kind==='tick')tone(880,0,.07,'sine',.08,1320);
  if(kind==='record')[523,659,784,1047,784,1047,1319].forEach((f,i)=>tone(f,i*.1,i===6?.5:.12));
  if(kind==='finish'){[392,392,392,523].forEach((f,i)=>tone(f,i*.16,i===3?.5:.13,'sawtooth',.05));[659,784,1047].forEach((f,i)=>tone(f,.95,.9,'square',.035))}
- if(kind==='power'){[196,294,392].forEach((f,i)=>tone(f,i*.18,1.5-i*.18,'sine',.05));tone(98,0,1.6,'sine',.05,196)}
- if(kind==='boom'){[587,880,1175].forEach((f,i)=>tone(f,i*.07,.9,'sine',.05))}}catch(e){}}
+ if(kind==='power'){tone(90,0,1.5,'sawtooth',.07,900);tone(180,0,1.5,'square',.03,1800);[1047,1319,1568].forEach(f=>tone(f,1.5,.6,'square',.04))}}catch(e){}}
 function popup(title,text,party){if(!S.main.opt.popups)return;$('#pop').innerHTML=`<div class="over" data-a="close"><div class="lines"></div>${party?confetti()+zap('party'):''}<div class="big pop">${esc(title)}</div><div>${esc(text)}</div><div class="mut">Tap to continue</div></div>`}
 function weighAsk(){if(!S.main.opt.weigh||D().weight)return dietAsk();$('#pop').innerHTML=`<div class="over"><h2>Today's weight</h2><input id="w0" inputmode="decimal" placeholder="kg" style="max-width:180px" aria-label="Weight in kg"><div class="row"><button class="p" data-a="w0">Save</button><button data-a="w0skip">Skip</button></div></div>`}
-const mark='<svg class="logo" viewBox="0 0 72 72" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#7c6cff"/><stop offset="1" stop-color="#43e0d8"/></linearGradient></defs><g fill="url(#lg)"><rect x="10" y="42" width="12" height="20" rx="4"/><rect x="30" y="27" width="12" height="35" rx="4"/><rect x="50" y="10" width="12" height="52" rx="4"/></g></svg>';
-const brand=()=>`<div class="brand">${mark}<div class="word">OVERLOAD</div><div class="tag">Progressive strength training</div></div>`;
 function intro(){if(!S.main.opt.loading)return weighAsk();
- const l=level();
- $('#pop').innerHTML=`<div class="over load"><div></div>${brand()}<div class="foot"><div class="facts">${[['Today',NAMES[typeOn(today)]],['Streak',streak()+'d'],['Level',l.n]].map(([k,v])=>`<div><span>${k}</span><b>${esc(v)}</b></div>`).join('')}</div><button class="go-btn" data-a="power">Start</button></div></div>`}
-let charging;
-function powerUp(){sfx('power');clearTimeout(charging);
- $('#pop').innerHTML=`<div class="over load go"><div></div>${brand()}<div class="foot"><div class="line" role="progressbar" aria-label="Loading"><i></i></div><div class="tag">Preparing your session</div></div></div>`;
- charging=setTimeout(()=>{sfx('boom');const el=$('.load');if(el)el.classList.add('out');charging=setTimeout(()=>{$('#pop').innerHTML='';weighAsk()},450)},1600)}
+ $('#pop').innerHTML=`<div class="over"><div class="lines"></div><div class="big pop">OVERLOAD</div><button class="p pulse" data-a="power">⚡ Tap to power up</button></div>`}
+function powerUp(){sfx('power');
+ $('#pop').innerHTML=`<div class="over"><div class="lines" style="animation-duration:1.5s"></div><div class="big pop shake">OVERLOAD</div><div>Charging power level…</div><div class="bar" style="width:220px"><i style="width:100%;animation:fill 1.5s ease-in"></i></div></div>`;
+ setTimeout(()=>{$('#pop').innerHTML='<div class="flash"></div>';setTimeout(()=>{$('#pop').innerHTML='';weighAsk()},450)},1550)}
 
 /* history */
 const norm=n=>String(n||'').toLowerCase().replace(/[^a-z0-9]/g,'').replace(/s$/,'');
@@ -435,7 +411,7 @@ function cardio(){
  const past=Object.keys(S.days).filter(k=>k<today&&(S.days[k].cardio||[]).length).sort().reverse().slice(0,10);
  h+=`<div class="card"><h2>History</h2>${past.length?past.map(k=>{const x=S.days[k],c=cardioTotals(x.cardio,weightOn(k)),m=x.tm||{};return `<div style="margin-top:10px"><b>${nice(k)}</b> · ${c.min} min<div class="mut">App: ${c.km} km, ${c.cal} kcal. Treadmill: ${esc(m.km||'–')} km, ${esc(m.cal||'–')} kcal.<br>${x.cardio.map(b=>esc(b.min+' min @ '+b.speed+' km/h, '+b.incline+'%')).join(' → ')}</div></div>`}).join(''):'<p class="mut">Past sessions show up here.</p>'}</div>`;
  return h}
-const VER='26 Dec · v8';
+const VER='26 Dec · v9';
 function settings(){
  const o=S.main.opt;
  let h=`<h1>Settings</h1><div class="card"><h2>Fun and prompts</h2>${[['loading','Loading screen'],['popups','Pop-ups'],['sound','Sounds'],['weigh','Ask my weight on open'],['diet','Diet check after 9 PM']].map(([k,n])=>`<div class="row sp" style="margin-top:8px"><span>${n}</span><button data-a="opt" data-k="${k}" class="${o[k]!==false?'on':''}">${o[k]!==false?'On':'Off'}</button></div>`).join('')}</div>
