@@ -55,7 +55,8 @@ textarea{font:inherit;width:100%;color:var(--fg);background:var(--bg);border:2px
 .hero>.art{position:absolute;inset:0;width:100%;height:100%;opacity:.3;pointer-events:none}
 .hero.night{background:linear-gradient(120deg,#1b2a6b,#5b3aa8);color:#fff}
 .hero.night .mut{color:#fff}.hero.night>.art{opacity:.9}
-.banner{display:block;width:100%;height:170px;object-fit:cover;object-position:50% 25%;border-radius:18px;margin-bottom:12px;border:3px solid var(--day)}
+#wall{position:fixed;inset:0;z-index:-1;background-size:cover;background-position:50% 20%;opacity:.4;pointer-events:none}
+.walled .card{background:#1d1a40c4}
 .buddy{display:flex;gap:12px;align-items:center}
 .buddy svg{width:96px;flex:none;animation:bob 1.6s ease-in-out infinite}
 .say{background:var(--bg);border:2px solid var(--day);border-radius:14px;padding:10px 12px;font-weight:700}
@@ -85,7 +86,7 @@ textarea{font:inherit;width:100%;color:var(--fg);background:var(--bg);border:2px
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
 </head><body>
-<div id="app"></div><nav id="nav"></nav><div id="pop"></div>
+<div id="wall" aria-hidden="true" hidden></div><div id="app"></div><nav id="nav"></nav><div id="pop"></div>
 <script>
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -335,10 +336,10 @@ function art(type){const w='<svg class="art" viewBox="0 0 400 120" preserveAspec
 const PIC='overload-pic-';
 const pic=t=>{try{return localStorage.getItem(PIC+t)}catch(e){return null}};
 function addPic(type,file){const url=URL.createObjectURL(file),im=new Image();
- im.onload=()=>{const k=Math.min(1,900/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(url);
+ im.onload=()=>{const k=Math.min(1,1400/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(url);
   try{localStorage.setItem(PIC+type,c.toDataURL('image/jpeg',.8));render()}catch(e){popup('No space','That picture could not be saved.')}};
  im.onerror=()=>popup('Hmm','That file is not a picture.');im.src=url}
-const picCard=()=>`<div class="card"><h2>My banners</h2><div class="mut">A picture for each day. Stays on this phone, not in the backup.</div>${Object.keys(NAMES).map(k=>`<div style="margin-top:12px"><b>${NAMES[k]}</b><input type="file" accept="image/*" data-c="pic" data-k="${k}" aria-label="${NAMES[k]} picture" style="margin-top:4px">${pic(k)?`<button data-a="delpic" data-k="${k}" style="margin-top:6px">Remove picture</button>`:''}</div>`).join('')}</div>`;
+const picCard=()=>`<div class="card"><h2>My backgrounds</h2><div class="mut">A faded picture behind each day on Train. Tall pictures fit best. Stays on this phone, not in the backup.</div>${Object.keys(NAMES).map(k=>`<div style="margin-top:12px"><b>${NAMES[k]}</b><input type="file" accept="image/*" data-c="pic" data-k="${k}" aria-label="${NAMES[k]} picture" style="margin-top:4px">${pic(k)?`<button data-a="delpic" data-k="${k}" style="margin-top:6px">Remove picture</button>`:''}</div>`).join('')}</div>`;
 /* XP is worked out from your history, so it backs up with it */
 function xp(){let t=0;const best={};
  Object.keys(S.days).sort().forEach(k=>{const d=S.days[k];if(d.done)t+=50;if(trained(k))t+=20;if(d.weight)t+=20;if(d.diet)t+=20;if(+S.main.targets.p&&ate(k,'p')>=+S.main.targets.p)t+=20;
@@ -388,7 +389,7 @@ function tip(e,p,l){if(!l)return 'First time. Pick a weight you can control.';
 function train(){
  const vi=view===null?idxOn(today):view,type=CYCLE[vi];
  const d=D(),date=nextDate(vi);
- let h=`${pic(type)?`<img class="banner" src="${esc(pic(type))}" alt="">`:''}<div class="hero${type==='rest'?' night':''}">${art(type)}<div class="row sp"><h1>${type==='rest'?TABS[vi]:NAMES[type]}</h1><div class="big" style="font-size:${Math.min(34,18+streak())}px">🔥 ${streak()}</div></div>
+ let h=`<div class="hero${type==='rest'?' night':''}">${art(type)}<div class="row sp"><h1>${type==='rest'?TABS[vi]:NAMES[type]}</h1><div class="big" style="font-size:${Math.min(34,18+streak())}px">🔥 ${streak()}</div></div>
  <div class="mut">${date===today?'Today, ':'Next on '}${nice(date)} · then ${[1,2,3].map(n=>NAMES[typeOn(add(date,n))]).join(', ')}</div></div>
  <div class="g4">${TABS.map((t,i)=>`<button data-a="view" data-i="${i}" class="${i===vi?'on':''}">${t}</button>`).join('')}</div>
  ${date===today?'':'<div class="mut" style="margin-top:8px">You are previewing. Anything you log now saves under today.</div>'}`;
@@ -475,7 +476,7 @@ function cardio(){
  const past=Object.keys(S.days).filter(k=>k<today&&(S.days[k].cardio||[]).length).sort().reverse().slice(0,10);
  h+=`<div class="card"><h2>History</h2>${past.length?past.map(k=>{const x=S.days[k],c=cardioTotals(x.cardio,weightOn(k)),m=x.tm||{};return `<div style="margin-top:10px"><b>${nice(k)}</b> · ${c.min} min<div class="mut">App: ${c.km} km, ${c.cal} kcal. Treadmill: ${esc(m.km||'–')} km, ${esc(m.cal||'–')} kcal.<br>${x.cardio.map(b=>esc(b.min+' min @ '+b.speed+' km/h, '+b.incline+'%')).join(' → ')}</div></div>`}).join(''):'<p class="mut">Past sessions show up here.</p>'}</div>`;
  return h}
-const VER='26 Dec · v10';
+const VER='26 Dec · v11';
 function settings(){
  const o=S.main.opt;
  let h=`<h1>Settings</h1><div class="card"><h2>Fun and prompts</h2>${[['loading','Loading screen'],['popups','Pop-ups'],['sound','Sounds'],['weigh','Ask my weight on open'],['diet','Diet check after 9 PM'],['report','Weekly report on Push day']].map(([k,n])=>`<div class="row sp" style="margin-top:8px"><span>${n}</span><button data-a="opt" data-k="${k}" class="${o[k]!==false?'on':''}">${o[k]!==false?'On':'Off'}</button></div>`).join('')}</div>
@@ -490,6 +491,7 @@ function render(){
  const y=scrollY;
  const COL={push:'#ff4f5e',pull:'#3da5ff',legs:'#3ddc84',upper:'#b57bff',lower:'#ff9f2e',rest:'#43e0d8'};
  document.documentElement.style.setProperty('--day',tab==='train'?COL[viewType()]:{cardio:'#ff6fd8',food:'#3ddc84',progress:'#3da5ff',records:'#ffd23f',settings:'#b57bff'}[tab]);
+ const src=tab==='train'&&pic(viewType()),wall=$('#wall');wall.hidden=!src;wall.style.backgroundImage=src?`url("${src}")`:'';document.body.classList.toggle('walled',!!src);
  $('#app').innerHTML={train,cardio,food,progress,records,settings}[tab]();
  $('#nav').innerHTML=[['train','Train'],['cardio','Cardio'],['food','Food'],['progress','Progress'],['records','PRs'],['settings','Setup']].map(([k,n])=>`<button data-a="tab" data-k="${k}" class="${k===tab?'on':''}">${n}</button>`).join('');
  scrollTo(0,y);
