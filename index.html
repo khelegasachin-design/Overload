@@ -164,7 +164,12 @@ function powerUp(){sfx('power');
  setTimeout(()=>{$('#pop').innerHTML='<div class="flash"></div>';setTimeout(()=>{$('#pop').innerHTML='';weighAsk()},450)},1550)}
 
 /* history */
-function last(id){const k=Object.keys(S.days).filter(k=>k<today&&S.days[k].sets[id]&&S.days[k].sets[id].some(r=>r.ok)).sort().pop();return k&&{date:k,sets:S.days[k].sets[id].filter(r=>r.ok)}}
+const norm=n=>String(n||'').toLowerCase().replace(/[^a-z0-9]/g,'').replace(/s$/,'');
+const twins=id=>Object.keys(S.main.ex).filter(i=>i===id||norm(S.main.ex[i].name)===norm(S.main.ex[id].name));
+const doneSets=(k,id)=>twins(id).flatMap(i=>(S.days[k].sets[i]||[]).filter(r=>r.ok));
+function last(id){const k=Object.keys(S.days).filter(k=>k<today&&doneSets(k,id).length).sort().pop();return k&&{date:k,sets:doneSets(k,id)}}
+function history(id){const e=S.main.ex[id],ks=Object.keys(S.days).filter(k=>doneSets(k,id).length).sort().reverse();
+ $('#pop').innerHTML=`<div class="over"><h2>${esc(e.name)}</h2><div style="max-height:60vh;overflow:auto;width:100%">${ks.length?ks.map(k=>`<p><b>${nice(k)}</b><br>${doneSets(k,id).map(r=>esc(fmt(e,r))).join('<br>')}</p>`).join(''):'<p>No ticked sets yet.</p>'}</div><button class="p" data-a="close">Close</button></div>`}
 const unit=e=>e.time?'sec':'reps';
 const fmt=(e,r)=>(e.body?'':r.w+' kg × ')+r.r+' '+unit(e)+' · '+(r.rir==='0'?'failure':r.rir+' left');
 const nice=d=>day(d).toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'});
@@ -175,7 +180,8 @@ function tip(e,p,l){if(!l)return 'First time. Pick a weight you can control.';
  return e.time?'Hold a few seconds longer.':e.body?'Add a rep to each set.':e.assist?'Level up: use less assistance.':'Level up: add a little weight.'}
 
 function train(){
- const d=D(),vi=view===null?idxOn(today):view,type=CYCLE[vi],date=nextDate(vi);
+ const vi=view===null?idxOn(today):view,type=CYCLE[vi];
+ const d=D(),date=nextDate(vi);
  let h=`<div class="hero"><div class="row sp"><h1>${type==='rest'?TABS[vi]:NAMES[type]}</h1><div class="big">🔥 ${streak()}</div></div>
  <div class="mut">${date===today?'Today, ':'Next on '}${nice(date)} · then ${[1,2,3].map(n=>NAMES[typeOn(add(date,n))]).join(', ')}</div></div>
  <div class="g4">${TABS.map((t,i)=>`<button data-a="view" data-i="${i}" class="${i===vi?'on':''}">${t}</button>`).join('')}</div>
@@ -185,9 +191,9 @@ function train(){
  <div class="card"><h2>Weight</h2><div class="row" style="flex-wrap:nowrap;margin-top:8px"><input id="w1" inputmode="decimal" placeholder="Today's kg" value="${esc(d.weight??'')}" aria-label="Today's weight"><button class="p" data-a="w1">Save</button></div></div>`;
  S.main.plan[type].forEach((p,n)=>{
   const sk=type+':'+p.id,id=d.swap[sk]||p.id,e=S.main.ex[id],l=last(id),rows=d.sets[id]||[],count=Math.max(p.sets,rows.length);
-  h+=`<div class="card"><div class="row sp"><h2>${esc(e.name)}</h2><span class="row">${rows.length?`<button data-a="clearex" data-id="${id}">Clear</button>`:''}<button data-a="swapopen" data-n="${n}">Swap</button></span></div>
+  h+=`<div class="card"><div class="row sp"><h2>${esc(e.name)}</h2><span class="row">${rows.length?`<button data-a="clearex" data-id="${id}">Clear</button>`:''}<button data-a="hist" data-id="${id}">History</button><button data-a="swapopen" data-n="${n}">Swap</button></span></div>
   <div class="mut">${p.sets} × ${esc(p.reps)} ${unit(e)}${e.assist?' · kg = assistance':''}</div>
-  <div id="sw${n}" hidden><select data-c="swap" data-k="${sk}" aria-label="Swap for today">${Object.entries(S.main.ex).map(([i,x])=>`<option value="${i}" ${i===id?'selected':''}>${esc(x.name)}</option>`).join('')}</select><div class="row" style="margin-top:6px;flex-wrap:nowrap"><input id="new${n}" placeholder="Or type a new exercise" aria-label="New exercise"><button data-a="newswap" data-n="${n}" data-k="${sk}">Use</button></div></div>
+  <div id="sw${n}" hidden><select id="keep${n}" aria-label="How long to swap" style="margin-bottom:6px"><option value="">Just this day</option><option value="1">Every time</option></select><select data-c="swap" data-n="${n}" data-k="${sk}" aria-label="Swap for today">${Object.entries(S.main.ex).map(([i,x])=>`<option value="${i}" ${i===id?'selected':''}>${esc(x.name)}</option>`).join('')}</select><div class="row" style="margin-top:6px;flex-wrap:nowrap"><input id="new${n}" placeholder="Or type a new exercise" aria-label="New exercise"><button data-a="newswap" data-n="${n}" data-k="${sk}">Use</button></div></div>
   ${l?`<div class="mut" style="margin-top:6px;color:var(--cy)">Last (${nice(l.date)}): ${l.sets.map(r=>esc(fmt(e,r))).join(' | ')}</div>`:''}
   <div style="color:var(--gold);font-size:13px;margin-top:4px">${tip(e,p,l)}</div>
   <div class="grid mut"><span>Set</span><span>${e.body?'':'kg'}</span><span>${unit(e)}</span><span>In reserve</span><span></span></div>`;
@@ -232,7 +238,7 @@ function chart(pts,avg){
 function progress(){
  const keys=Object.keys(S.days).sort();graphEx=graphEx||Object.keys(S.main.ex)[0];const e=S.main.ex[graphEx];
  const w=keys.filter(k=>S.days[k].weight).map(k=>[k,+S.days[k].weight]);
- const lifts=[];keys.forEach(k=>{const s=(S.days[k].sets[graphEx]||[]).filter(r=>r.ok);if(!s.length)return;
+ const lifts=[];keys.forEach(k=>{const s=doneSets(k,graphEx);if(!s.length)return;
   const v=e.body?Math.max(...s.map(r=>+r.r)):(e.assist?Math.min:Math.max)(...s.map(r=>+r.w));lifts.push([k,v,s.map(r=>fmt(e,r)).join(' | ')])});
  return `<h1>Progress</h1><div class="card"><h2>Body weight</h2><div class="mut">Target 70 to 72 kg. Gold line is the 7-day average.</div>
  <div class="row" style="flex-wrap:nowrap;margin-top:8px"><input id="w1" inputmode="decimal" placeholder="Today's kg" value="${esc(D().weight??'')}" aria-label="Today's weight"><button class="p" data-a="w1">Save</button></div>${chart(w,true)}</div>
@@ -241,9 +247,10 @@ function progress(){
 }
 function records(){
  let h='<div class="hero"><h1>PR Wall</h1><div class="mut">Your best set for every exercise</div></div>';
- for(const [id,e] of Object.entries(S.main.ex)){let best,when;
+ const shown=new Set();
+ for(const [id,e] of Object.entries(S.main.ex)){if(shown.has(norm(e.name)))continue;shown.add(norm(e.name));let best,when;
   const better=(a,b)=>{if(!b)return true;if(e.body)return +a.r>+b.r;const d=e.assist?b.w-a.w:a.w-b.w;return d>0||(d===0&&+a.r>+b.r)};
-  Object.keys(S.days).sort().forEach(k=>(S.days[k].sets[id]||[]).forEach(r=>{if(r.ok&&better(r,best)){best=r;when=k}}));
+  Object.keys(S.days).sort().forEach(k=>doneSets(k,id).forEach(r=>{if(better(r,best)){best=r;when=k}}));
   h+=`<div class="card"><h2>${esc(e.name)}</h2>${best?`<div class="big" style="color:var(--gold)">${e.body?esc(best.r)+' '+unit(e):esc(best.w)+' kg × '+esc(best.r)}</div><div class="mut">${e.assist?'Least assistance, ':''}${nice(when)}</div>`:'<div class="mut">No record yet</div>'}</div>`}
  return h}
 /* cardio */
@@ -281,6 +288,9 @@ function render(){
  scrollTo(0,y);
 }
 const exId=name=>{const f=Object.keys(S.main.ex).find(i=>S.main.ex[i].name.toLowerCase()===name.toLowerCase());if(f)return f;const id='x-'+uid();S.main.ex[id]={name};return id};
+function swapTo(k,id,every){const [type,slot]=k.split(':');
+ if(every){const p=S.main.plan[type].find(p=>p.id===slot);if(p)p.id=id;delete D().swap[k];save('main')}else D().swap[k]=id;
+ save(today)}
 function setRow(id,i){const d=D(),a=d.sets[id]||(d.sets[id]=[]);while(a.length<=i)a.push({w:'',r:'',rir:'1',ok:false});return a[i]}
 function setWeight(v){v=parseFloat(String(v).replace(',','.'));if(!(v>20&&v<300))return false;D().weight=v;save(today);return true}
 
@@ -300,13 +310,14 @@ document.addEventListener('click',ev=>{
  if(a==='signin')return account(false);
  if(a==='signup')return account(true);
  if(a==='signout'){auth.signOut();return}
+ if(a==='hist')return history(id);
  if(a==='point'){el.closest('.card').querySelector('#pt').textContent=el.dataset.t;return}
  if(a==='w0'){if(setWeight($('#w0').value)){$('#pop').innerHTML='';render()}return}
  if(a==='w1'){if(setWeight($('#w1').value))render();return}
  if(a==='tab'){tab=k;view=null;scrollTo(0,0)}
  if(a==='view')view=i;
  if(a==='swapopen'){$('#sw'+n).hidden=!$('#sw'+n).hidden;return}
- if(a==='newswap'){const v=$('#new'+n).value.trim();if(!v)return;D().swap[k]=exId(v);save('main');save(today)}
+ if(a==='newswap'){const v=$('#new'+n).value.trim();if(!v)return;swapTo(k,exId(v),$('#keep'+n).value)}
  if(a==='tick'){const r=setRow(id,i),e=S.main.ex[id],l=last(id);
   if(!r.ok){const old=l&&l.sets[i];if(old){if(r.w==='')r.w=old.w;if(r.r==='')r.r=old.r}
    if(r.r===''||(!e.body&&r.w===''))return popup('Hold on','Enter the weight and reps first.');}
@@ -335,7 +346,7 @@ function onEdit(ev){
  if(c==='note'){D().note=v;save(today);return}
  if(c==='tm'){(D().tm||(D().tm={}))[k]=v.replace(',','.');save(today);return}
  if(ev.type!=='change')return;
- if(c==='swap'){D().swap[k]=v;save(today);render()}
+ if(c==='swap'){swapTo(k,v,$('#keep'+el.dataset.n).value);render()}
  if(c==='target'){S.main.targets[k]=v;save('main');render()}
  if(c==='graph'){graphEx=v;render()}
  if(c==='cycle'){S.main.anchors=S.main.anchors.filter(a=>a.date!==today);S.main.anchors.push({date:today,i:+v});S.main.anchors.sort((a,b)=>a.date<b.date?-1:1);save('main');render()}
