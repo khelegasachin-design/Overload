@@ -99,6 +99,18 @@ textarea{font:inherit;width:100%;color:var(--fg);background:var(--bg);border:2px
 @keyframes grow{to{transform:scale(1.9)}}
 @keyframes wave{from{transform:scale(.6);opacity:1}to{transform:scale(1.9);opacity:0}}
 @keyframes boom{from{transform:rotate(var(--a)) translateY(0)}to{transform:rotate(var(--a)) translateY(-70vh);opacity:0}}
+.over.sheet{overflow-y:auto;justify-content:flex-start;text-align:left;background:#0b0920;padding:calc(16px + env(safe-area-inset-top,0px)) 16px 32px}
+.sheet .wrap{width:100%;max-width:528px}
+.over.sheet svg{width:100%}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.stats div{background:var(--card);border:2px solid var(--line);border-radius:12px;padding:8px;text-align:center}
+.stats b{display:block;color:#3ddc84;font-size:22px}
+.dopen{display:flex;gap:12px;align-items:center;width:100%;border:0;background:none;padding:0;text-align:left;font-weight:400}
+.dnum{font:400 40px 'Dela Gothic One',system-ui,sans-serif;color:#3ddc84;min-width:56px;text-align:center}
+.week{display:flex;gap:6px;margin-top:10px}
+.week i{flex:1;height:10px;border-radius:9px;background:var(--bg)}
+.week i.yes{background:#3ddc84}.week i.treat{background:#ffd23f}
+.cal .cell.sel{outline:3px solid #fff}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}.ring,.ember,.boom{display:none}}
 </style>
 </head><body>
@@ -254,12 +266,28 @@ function dietAsk(force){const d=D();if(!force&&(S.main.opt.diet===false||d.diet|
 function treatAsk(){$('#pop').innerHTML=`<div class="over">${zap('hype')}<h2>What was it?</h2><input id="tn" maxlength="80" placeholder="e.g. 2 samosas" aria-label="Treat" style="max-width:260px"><button class="p" data-a="diet" data-k="treat">Save</button><button data-a="close">Cancel</button></div>`}
 function setDiet(v){const d=D();d.diet=v;d.treat=v==='treat'?($('#tn')?$('#tn').value.trim():''):'';save(today);render();sfx('tick');
  $('#pop').innerHTML=`<div class="over" data-a="close">${zap('party')}<div class="big pop">${v==='yes'?'NICE!':'LOGGED'}</div><div>${v==='yes'?'On plan today. Zap is proud.':'Thanks for being honest. One treat does not ruin anything. Eat your next meal as normal.'}</div><div class="mut">Tap to continue</div></div>`}
-function dietCard(){const d=D();let cells='',on=0,treats=0;
- for(let n=27;n>=0;n--){const k=add(today,-n),x=S.days[k]||{};if(x.diet==='yes')on++;if(x.diet==='treat')treats++;
-  const t=nice(k)+': '+(x.diet==='yes'?'on plan':x.diet==='treat'?'treat'+(x.treat?' ('+x.treat+')':''):'no check-in');
-  cells+=`<button data-a="point" data-t="${esc(t)}" aria-label="${esc(t)}" class="cell ${x.diet||''}">${day(k).getDate()}</button>`}
- return `<div class="card"><h2>Diet check</h2><div class="row sp" style="margin-top:6px"><span>Today: ${d.diet==='yes'?'on plan':d.diet==='treat'?'had a treat':'not answered'}</span><button data-a="dietopen">${d.diet?'Change':'Answer now'}</button></div>
- <div class="cal">${cells}</div><div class="mut" id="pt" style="margin-top:8px">Last 28 days: ${on} on plan, ${treats} treat day${treats===1?"":"s"}. Tap a day.</div></div>`}
+const dietOn=k=>(S.days[k]||{}).diet||'';
+/* clean days in a row ending on a date; an unanswered today does not break it */
+function dietRun(k){if(k===today&&!dietOn(k))k=add(k,-1);let n=0;while(dietOn(k)==='yes'){n++;k=add(k,-1)}return n}
+function dietStats(){const ks=Object.keys(S.days).filter(k=>k<=today&&dietOn(k)).sort();let best=0,clean=0;ks.forEach(k=>{if(dietOn(k)==='yes'){clean++;best=Math.max(best,dietRun(k))}});
+ return {now:dietRun(today),best,clean,treats:ks.length-clean,pct:ks.length?Math.round(clean/ks.length*100):0}}
+function dietCard(){const x=dietStats(),d=D();
+ return `<div class="card dcard"><button class="dopen" data-a="dietview"><span class="dnum">${x.now}</span><span><b>clean day${x.now===1?'':'s'} in a row 🥗</b><br><span class="mut">Best ${x.best} · tap for graph and details</span></span></button>
+ <div class="week">${[6,5,4,3,2,1,0].map(n=>{const k=add(today,-n);return `<i class="${dietOn(k)}" title="${esc(nice(k))}"></i>`}).join('')}</div>
+ ${d.diet?'':'<button data-a="dietopen" style="margin-top:8px;width:100%">Answer today\'s diet check</button>'}</div>`}
+function dietGraph(){const ks=Array.from({length:30},(_,i)=>add(today,i-29)),v=ks.map(k=>dietOn(k)==='yes'?dietRun(k):0),top=Math.max(3,...v);
+ return `<svg viewBox="0 0 300 130" role="img" aria-label="Clean day streak over the last 30 days"><text x="0" y="10" fill="#a9a4d6" font-size="10">${top} days</text><line x1="0" x2="300" y1="112" y2="112" stroke="#37336b"/>${ks.map((k,i)=>{const h=v[i]/top*96;return dietOn(k)==='treat'?`<circle cx="${i*10+5}" cy="107" r="4" fill="#ffd23f"/>`:h?`<rect x="${i*10+1}" y="${112-h}" width="8" height="${h}" rx="3" fill="#3ddc84"/>`:''}).join('')}<text x="0" y="126" fill="#a9a4d6" font-size="10">${esc(nice(ks[0]))}</text><text x="300" y="126" text-anchor="end" fill="#a9a4d6" font-size="10">Today</text></svg>`}
+function dietView(sel){sel=sel||today;const x=dietStats(),d=S.days[sel]||{},keep=($('.sheet')||{}).scrollTop||0;
+ const cells=Array.from({length:28},(_,i)=>{const k=add(today,i-27);return `<button data-a="dietday" data-k="${k}" aria-label="${esc(nice(k))}" class="cell ${dietOn(k)}${k===sel?' sel':''}">${day(k).getDate()}</button>`}).join('');
+ const eaten=(d.food||[]).length?`<div class="mut">Food logged: ${ate(sel,'cal')} kcal, ${ate(sel,'p')} g protein</div>`:'';
+ const treats=Object.keys(S.days).filter(k=>dietOn(k)==='treat').sort().reverse().slice(0,8);
+ $('#pop').innerHTML=`<div class="over sheet"><div class="wrap"><div class="row sp"><h2>Diet streak</h2><button data-a="close">Close</button></div>
+ <div class="stats">${[[x.now,'in a row'],[x.best,'best streak'],[x.clean,'clean days'],[x.treats,'treat days'],[x.pct+'%','on plan']].map(([v,t])=>`<div><b class="big">${v}</b><span class="mut">${t}</span></div>`).join('')}</div>
+ <div class="card"><h2>Last 30 days</h2>${dietGraph()}<div class="mut">Green bars grow with your streak. A gold dot is a treat day.</div></div>
+ <div class="card"><h2>Calendar</h2><div class="cal">${cells}</div><p><b>${nice(sel)}</b>: ${d.diet==='yes'?'clean':d.diet==='treat'?'treat'+(d.treat?' ('+esc(d.treat)+')':''):'not answered'}</p>${eaten}
+ <div class="row" style="margin-top:8px"><button data-a="dietset" data-k="${sel}" data-v="yes" class="${d.diet==='yes'?'on':''}">Mark clean</button><button data-a="dietset" data-k="${sel}" data-v="treat" class="${d.diet==='treat'?'on':''}">Mark treat</button></div></div>
+ ${treats.length?`<div class="card"><h2>Treats</h2>${treats.map(k=>`<div style="margin-top:6px">${nice(k)}<span class="mut"> · ${esc(S.days[k].treat||'no note')}</span></div>`).join('')}</div>`:''}</div></div>`;
+ $('.sheet').scrollTop=keep}
 
 /* art behind each day's title */
 function art(type){const w='<svg class="art" viewBox="0 0 400 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true">';let p='';
@@ -345,7 +373,7 @@ function train(){
  <div class="mut">${date===today?'Today, ':'Next on '}${nice(date)} · then ${[1,2,3].map(n=>NAMES[typeOn(add(date,n))]).join(', ')}</div></div>
  <div class="g4">${TABS.map((t,i)=>`<button data-a="view" data-i="${i}" class="${i===vi?'on':''}">${t}</button>`).join('')}</div>
  ${date===today?'':'<div class="mut" style="margin-top:8px">You are previewing. Anything you log now saves under today.</div>'}`;
- h+=buddy(type,d,date)+missions()+power()+tools();
+ h+=buddy(type,d,date)+dietCard()+missions()+power()+tools();
  if(type==='rest')return h+`<div class="card"><h2>Rest day</h2><p>No exercises today. Your streak is safe.</p><button class="p" data-a="tab" data-k="food">Log food</button></div>
  <div class="card"><h2>Weight</h2><div class="row" style="flex-wrap:nowrap;margin-top:8px"><input id="w1" inputmode="decimal" placeholder="Today's kg" value="${esc(d.weight??'')}" aria-label="Today's weight"><button class="p" data-a="w1">Save</button></div></div>`;
  S.main.plan[type].forEach((p,n)=>{
@@ -428,6 +456,7 @@ function cardio(){
  const past=Object.keys(S.days).filter(k=>k<today&&(S.days[k].cardio||[]).length).sort().reverse().slice(0,10);
  h+=`<div class="card"><h2>History</h2>${past.length?past.map(k=>{const x=S.days[k],c=cardioTotals(x.cardio,weightOn(k)),m=x.tm||{};return `<div style="margin-top:10px"><b>${nice(k)}</b> · ${c.min} min<div class="mut">App: ${c.km} km, ${c.cal} kcal. Treadmill: ${esc(m.km||'–')} km, ${esc(m.cal||'–')} kcal.<br>${x.cardio.map(b=>esc(b.min+' min @ '+b.speed+' km/h, '+b.incline+'%')).join(' → ')}</div></div>`}).join(''):'<p class="mut">Past sessions show up here.</p>'}</div>`;
  return h}
+const VER='26 Dec · v7';
 function settings(){
  const o=S.main.opt;
  let h=`<h1>Settings</h1><div class="card"><h2>Fun and prompts</h2>${[['loading','Loading screen'],['popups','Pop-ups'],['sound','Sounds'],['weigh','Ask my weight on open'],['diet','Diet check after 9 PM']].map(([k,n])=>`<div class="row sp" style="margin-top:8px"><span>${n}</span><button data-a="opt" data-k="${k}" class="${o[k]!==false?'on':''}">${o[k]!==false?'On':'Off'}</button></div>`).join('')}</div>
@@ -436,7 +465,7 @@ function settings(){
   S.main.plan[k].forEach((p,i)=>{const b=`data-k="${k}" data-i="${i}"`;
    h+=`<div style="margin-top:12px"><input id="n-${k}-${i}" data-c="name" data-id="${p.id}" value="${esc(S.main.ex[p.id].name)}" aria-label="Exercise name"><div class="row" style="margin-top:6px;flex-wrap:nowrap"><input id="s-${k}-${i}" data-c="plan" ${b} data-f="sets" inputmode="numeric" value="${p.sets}" aria-label="Sets"><span>×</span><input id="r-${k}-${i}" data-c="plan" ${b} data-f="reps" value="${esc(p.reps)}" aria-label="Reps"><button data-a="up" ${b} aria-label="Move up">↑</button><button data-a="delex" ${b} aria-label="Remove">✕</button></div></div>`});
   h+=`<div class="row" style="margin-top:10px;flex-wrap:nowrap"><input id="add-${k}" placeholder="New exercise" aria-label="New exercise"><button data-a="addex" data-k="${k}">Add</button></div></div>`}
- return h+picCard()+backupCard()+`<div class="card"><h2>Move my data</h2><div class="mut">Copy on the old app, paste on the new one. Restore replaces what is here.</div><textarea id="bk" rows="3" placeholder="Paste backup here" aria-label="Backup text" style="margin-top:8px"></textarea><div class="row" style="margin-top:8px"><button data-a="backup">Copy backup</button><button data-a="restore">Restore</button></div></div>`;
+ return h+`<div class="mut" style="margin-top:12px">App version ${VER}</div>`+picCard()+backupCard()+`<div class="card"><h2>Move my data</h2><div class="mut">Copy on the old app, paste on the new one. Restore replaces what is here.</div><textarea id="bk" rows="3" placeholder="Paste backup here" aria-label="Backup text" style="margin-top:8px"></textarea><div class="row" style="margin-top:8px"><button data-a="backup">Copy backup</button><button data-a="restore">Restore</button></div></div>`;
 }
 function render(){
  const y=scrollY;
@@ -478,6 +507,9 @@ function handle(ev){
  if(a==='zap')return poke();
  if(a==='askq')return askZap(k);
  if(a==='dietopen')return dietAsk(true);
+ if(a==='dietview')return dietView();
+ if(a==='dietday')return dietView(k);
+ if(a==='dietset'){const d=D(k);if(d.diet!==el.dataset.v){d.diet=el.dataset.v;d.treat='';save(k)}render();return dietView(k)}
  if(a==='treat')return treatAsk();
  if(a==='diet')return setDiet(k);
  if(a==='w1'){if(setWeight($('#w1').value))render();return}
