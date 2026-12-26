@@ -50,6 +50,19 @@ textarea{font:inherit;width:100%;color:var(--fg);background:var(--bg);border:2px
 @keyframes pulse{50%{transform:scale(1.08)}}
 @keyframes shake{25%{transform:translate(3px,-2px) rotate(-4deg)}75%{transform:translate(-3px,2px) rotate(-4deg)}}
 @keyframes flash{to{opacity:0}}
+.hero{position:relative;overflow:hidden}
+.hero>*{position:relative}
+.hero>.art{position:absolute;inset:0;width:100%;height:100%;opacity:.3;pointer-events:none}
+.hero.night{background:linear-gradient(120deg,#1b2a6b,#5b3aa8);color:#fff}
+.hero.night .mut{color:#fff}.hero.night>.art{opacity:.9}
+.banner{display:block;width:100%;height:170px;object-fit:cover;object-position:50% 25%;border-radius:18px;margin-bottom:12px;border:3px solid var(--day)}
+.buddy{display:flex;gap:12px;align-items:center}
+.buddy svg{width:96px;flex:none;animation:bob 1.6s ease-in-out infinite}
+.say{background:var(--bg);border:2px solid var(--day);border-radius:14px;padding:10px 12px;font-weight:700}
+.over svg{width:150px}
+.conf{position:fixed;top:-20px;width:9px;height:15px;animation:drop 2.4s linear forwards;pointer-events:none}
+@keyframes bob{50%{transform:translateY(-6px)}}
+@keyframes drop{to{transform:translateY(110vh) rotate(720deg)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
 </head><body>
@@ -144,6 +157,42 @@ function toggleTest(){if(testing){S=JSON.parse(testing);testing=null;graphEx=nul
 const tools=()=>`<div class="row" style="margin-top:14px"><button data-a="test" class="${testing?'on':''}">${testing?'End test mode':'Test mode'}</button><button data-a="askclear">Clear today</button></div>${testing?'<div class="card" style="color:var(--gold)">Test mode is on. Nothing you change now is saved.</div>':''}`;
 function askClear(){$('#pop').innerHTML=`<div class="over"><h2>Clear today?</h2><p>This removes today's workout, cardio, notes and food. Your weight stays.</p><div class="row"><button class="p" data-a="clearday">Clear</button><button data-a="close">Cancel</button></div></div>`}
 
+/* mascot: Zap, an original spark creature */
+function zap(mood){const sleep=mood==='sleep',happy=mood==='party';
+ const eyes=sleep?'<path d="M36 62q7 6 14 0M70 62q7 6 14 0" fill="none" stroke="#160a1f" stroke-width="4" stroke-linecap="round"/>'
+ :happy?'<path d="M36 64q7-10 14 0M70 64q7-10 14 0" fill="none" stroke="#160a1f" stroke-width="5" stroke-linecap="round"/>'
+ :'<circle cx="43" cy="61" r="8" fill="#160a1f"/><circle cx="77" cy="61" r="8" fill="#160a1f"/><circle cx="46" cy="58" r="3" fill="#fff"/><circle cx="80" cy="58" r="3" fill="#fff"/>';
+ return `<svg viewBox="0 0 120 120" role="img" aria-label="Zap the mascot"><path d="M62 4 46 30h12l-6 16 24-28H63z" fill="#ffd23f"/><ellipse cx="60" cy="72" rx="44" ry="40" fill="#43e0d8"/><ellipse cx="60" cy="90" rx="26" ry="17" fill="#d9fffb"/>${eyes}<ellipse cx="30" cy="76" rx="7" ry="4" fill="#ff4f7b"/><ellipse cx="90" cy="76" rx="7" ry="4" fill="#ff4f7b"/>${sleep?'<circle cx="60" cy="80" r="4" fill="#160a1f"/><text x="90" y="34" fill="#f4f2ff" font-size="20" font-weight="900">Zz</text>':happy?'<path d="M48 74q12 20 24 0z" fill="#160a1f"/>':'<path d="M50 76q10 9 20 0" fill="none" stroke="#160a1f" stroke-width="4" stroke-linecap="round"/>'}<path d="${happy?'M20 66 8 38M100 66l12-28':'M20 80 8 94M100 80l12 14'}" stroke="#43e0d8" stroke-width="9" stroke-linecap="round"/><ellipse cx="42" cy="111" rx="12" ry="6" fill="#2bb5ae"/><ellipse cx="78" cy="111" rx="12" ry="6" fill="#2bb5ae"/></svg>`}
+function buddy(type,d,date){const done=d.done,mood=type==='rest'?'sleep':done?'party':'hype';
+ const line=type==='rest'?'Zzz… muscles grow while we rest. Eat your protein.':done?'We did it! That was a solid one.':date===today?{push:'Push day! Set those flames off.',pull:'Pull day! Bring the thunder.',legs:'Leg day. No running away!',upper:'Upper day. Time to get wide.',lower:'Lower day. Shake the ground!'}[type]:'Just peeking ahead? I like the planning.';
+ return `<div class="card buddy">${zap(mood)}<div class="say">${line}</div></div>`}
+/* art behind each day's title */
+function art(type){const w='<svg class="art" viewBox="0 0 400 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true">';let p='';
+ if(type==='push')for(let i=0;i<8;i++)p+=`<path d="M${i*55} 120q-8-30 18-55 0 20 12 25 2-30 22-48-6 40 14 55t-4 23z" fill="#d4002a"/>`;
+ else if(type==='pull')p=[40,150,270,360].map(x=>`<path d="M${x} 0l-30 62h24l-16 58 52-76h-26l20-44z" fill="#fff"/>`).join('');
+ else if(type==='legs'||type==='lower')p='<path d="M0 96l70-8 30 16 48-30 34 34 52-22 40 20 58-40 68 10M148 74l-14-40M286 86l22 34M70 88L52 50" fill="none" stroke="#3a1600" stroke-width="5"/>';
+ else if(type==='rest')p='<circle cx="262" cy="36" r="22" fill="#fff3b0"/><circle cx="274" cy="29" r="20" fill="#46359a"/>'+[[30,20],[90,70],[150,25],[215,85],[265,30],[385,90],[190,50]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="3" fill="#fff"/>`).join('');
+ else for(let i=0;i<12;i++)p+=`<path d="M200 130L${i*40-20} -10h16z" fill="#fff"/>`;
+ return w+p+'</svg>'}
+/* your own banners stay on this phone only */
+const PIC='overload-pic-';
+const pic=t=>{try{return localStorage.getItem(PIC+t)}catch(e){return null}};
+function addPic(type,file){const url=URL.createObjectURL(file),im=new Image();
+ im.onload=()=>{const k=Math.min(1,900/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(url);
+  try{localStorage.setItem(PIC+type,c.toDataURL('image/jpeg',.8));render()}catch(e){popup('No space','That picture could not be saved.')}};
+ im.onerror=()=>popup('Hmm','That file is not a picture.');im.src=url}
+const picCard=()=>`<div class="card"><h2>My banners</h2><div class="mut">A picture for each day. Stays on this phone, not in the backup.</div>${Object.keys(NAMES).map(k=>`<div style="margin-top:12px"><b>${NAMES[k]}</b><input type="file" accept="image/*" data-c="pic" data-k="${k}" aria-label="${NAMES[k]} picture" style="margin-top:4px">${pic(k)?`<button data-a="delpic" data-k="${k}" style="margin-top:6px">Remove picture</button>`:''}</div>`).join('')}</div>`;
+/* XP is worked out from your history, so it backs up with it */
+function xp(){let t=0;const best={};
+ Object.keys(S.days).sort().forEach(k=>{const d=S.days[k];if(d.done)t+=50;if(trained(k))t+=20;
+  const today_={};for(const id in d.sets){const e=S.main.ex[id];if(!e)continue;for(const r of d.sets[id]){if(!r.ok)continue;t+=10;const v=e.body?+r.r:(e.assist?-r.w:+r.w)*1000+ +r.r,n=norm(e.name);if(!(n in today_)||v>today_[n])today_[n]=v}}
+  for(const n in today_){if(n in best&&today_[n]>best[n])t+=100;if(!(n in best)||today_[n]>best[n])best[n]=today_[n]}});
+ return t}
+const TITLES=['Rookie','Fighter','Warrior','Elite','Master','Legend'];
+function level(){const t=xp(),n=Math.floor(t/500)+1;return {t,n,into:t%500,title:TITLES[Math.min(5,Math.floor((n-1)/3))]}}
+const power=()=>{const l=level();return `<div class="card"><div class="row sp"><b>Level ${l.n} · ${l.title}</b><span class="mut">${l.into} / 500 XP</span></div><div class="bar" style="margin-top:8px"><i style="width:${l.into/5}%"></i></div></div>`};
+const confetti=()=>Array.from({length:60},(_,i)=>`<span class="conf" style="left:${Math.random()*100}%;background:${['#ff4f7b','#ffd23f','#43e0d8','#b57bff','#3ddc84'][i%5]};animation-delay:${Math.random()*.8}s"></span>`).join('');
+
 /* fun stuff */
 let ac;
 function tone(f,at,len,type,vol,to){const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+at;o.type=type||'square';o.frequency.setValueAtTime(f,t);if(to)o.frequency.exponentialRampToValueAtTime(to,t+len);g.gain.setValueAtTime(vol||.05,t);g.gain.exponentialRampToValueAtTime(.001,t+len);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+len)}
@@ -155,7 +204,7 @@ function sfx(kind){if(!S.main.opt.sound)return;try{ac=ac||new(window.AudioContex
  if(kind==='record')[523,659,784,1047,784,1047,1319].forEach((f,i)=>tone(f,i*.1,i===6?.5:.12));
  if(kind==='finish'){[392,392,392,523].forEach((f,i)=>tone(f,i*.16,i===3?.5:.13,'sawtooth',.05));[659,784,1047].forEach((f,i)=>tone(f,.95,.9,'square',.035))}
  if(kind==='power'){tone(90,0,1.5,'sawtooth',.07,900);tone(180,0,1.5,'square',.03,1800);[1047,1319,1568].forEach(f=>tone(f,1.5,.6,'square',.04))}}catch(e){}}
-function popup(title,text){if(!S.main.opt.popups)return;$('#pop').innerHTML=`<div class="over" data-a="close"><div class="lines"></div><div class="big pop">${esc(title)}</div><div>${esc(text)}</div><div class="mut">Tap to continue</div></div>`}
+function popup(title,text,party){if(!S.main.opt.popups)return;$('#pop').innerHTML=`<div class="over" data-a="close"><div class="lines"></div>${party?confetti()+zap('party'):''}<div class="big pop">${esc(title)}</div><div>${esc(text)}</div><div class="mut">Tap to continue</div></div>`}
 function weighAsk(){if(!S.main.opt.weigh||D().weight)return;$('#pop').innerHTML=`<div class="over"><h2>Today's weight</h2><input id="w0" inputmode="decimal" placeholder="kg" style="max-width:180px" aria-label="Weight in kg"><div class="row"><button class="p" data-a="w0">Save</button><button data-a="close">Skip</button></div></div>`}
 function intro(){if(!S.main.opt.loading)return weighAsk();
  $('#pop').innerHTML=`<div class="over"><div class="lines"></div><div class="big pop">OVERLOAD</div><button class="p pulse" data-a="power">⚡ Tap to power up</button></div>`}
@@ -182,11 +231,11 @@ function tip(e,p,l){if(!l)return 'First time. Pick a weight you can control.';
 function train(){
  const vi=view===null?idxOn(today):view,type=CYCLE[vi];
  const d=D(),date=nextDate(vi);
- let h=`<div class="hero"><div class="row sp"><h1>${type==='rest'?TABS[vi]:NAMES[type]}</h1><div class="big">🔥 ${streak()}</div></div>
+ let h=`${pic(type)?`<img class="banner" src="${esc(pic(type))}" alt="">`:''}<div class="hero${type==='rest'?' night':''}">${art(type)}<div class="row sp"><h1>${type==='rest'?TABS[vi]:NAMES[type]}</h1><div class="big" style="font-size:${Math.min(34,18+streak())}px">🔥 ${streak()}</div></div>
  <div class="mut">${date===today?'Today, ':'Next on '}${nice(date)} · then ${[1,2,3].map(n=>NAMES[typeOn(add(date,n))]).join(', ')}</div></div>
  <div class="g4">${TABS.map((t,i)=>`<button data-a="view" data-i="${i}" class="${i===vi?'on':''}">${t}</button>`).join('')}</div>
  ${date===today?'':'<div class="mut" style="margin-top:8px">You are previewing. Anything you log now saves under today.</div>'}`;
- h+=tools();
+ h+=buddy(type,d,date)+power()+tools();
  if(type==='rest')return h+`<div class="card"><h2>Rest day</h2><p>No exercises today. Your streak is safe.</p><button class="p" data-a="tab" data-k="food">Log food</button></div>
  <div class="card"><h2>Weight</h2><div class="row" style="flex-wrap:nowrap;margin-top:8px"><input id="w1" inputmode="decimal" placeholder="Today's kg" value="${esc(d.weight??'')}" aria-label="Today's weight"><button class="p" data-a="w1">Save</button></div></div>`;
  S.main.plan[type].forEach((p,n)=>{
@@ -277,7 +326,7 @@ function settings(){
   S.main.plan[k].forEach((p,i)=>{const b=`data-k="${k}" data-i="${i}"`;
    h+=`<div style="margin-top:12px"><input id="n-${k}-${i}" data-c="name" data-id="${p.id}" value="${esc(S.main.ex[p.id].name)}" aria-label="Exercise name"><div class="row" style="margin-top:6px;flex-wrap:nowrap"><input id="s-${k}-${i}" data-c="plan" ${b} data-f="sets" inputmode="numeric" value="${p.sets}" aria-label="Sets"><span>×</span><input id="r-${k}-${i}" data-c="plan" ${b} data-f="reps" value="${esc(p.reps)}" aria-label="Reps"><button data-a="up" ${b} aria-label="Move up">↑</button><button data-a="delex" ${b} aria-label="Remove">✕</button></div></div>`});
   h+=`<div class="row" style="margin-top:10px;flex-wrap:nowrap"><input id="add-${k}" placeholder="New exercise" aria-label="New exercise"><button data-a="addex" data-k="${k}">Add</button></div></div>`}
- return h+backupCard()+`<div class="card"><h2>Move my data</h2><div class="mut">Copy on the old app, paste on the new one. Restore replaces what is here.</div><textarea id="bk" rows="3" placeholder="Paste backup here" aria-label="Backup text" style="margin-top:8px"></textarea><div class="row" style="margin-top:8px"><button data-a="backup">Copy backup</button><button data-a="restore">Restore</button></div></div>`;
+ return h+picCard()+backupCard()+`<div class="card"><h2>Move my data</h2><div class="mut">Copy on the old app, paste on the new one. Restore replaces what is here.</div><textarea id="bk" rows="3" placeholder="Paste backup here" aria-label="Backup text" style="margin-top:8px"></textarea><div class="row" style="margin-top:8px"><button data-a="backup">Copy backup</button><button data-a="restore">Restore</button></div></div>`;
 }
 function render(){
  const y=scrollY;
@@ -294,7 +343,8 @@ function swapTo(k,id,every){const [type,slot]=k.split(':');
 function setRow(id,i){const d=D(),a=d.sets[id]||(d.sets[id]=[]);while(a.length<=i)a.push({w:'',r:'',rir:'1',ok:false});return a[i]}
 function setWeight(v){v=parseFloat(String(v).replace(',','.'));if(!(v>20&&v<300))return false;D().weight=v;save(today);return true}
 
-document.addEventListener('click',ev=>{
+document.addEventListener('click',ev=>{const a=ev.target.closest('[data-a="tick"],[data-a="finish"]'),before=a&&level().n;handle(ev);if(a){const l=level();if(l.n>before){sfx('record');popup('LEVEL UP!','Level '+l.n+', '+l.title+'.',1)}}});
+function handle(ev){
  const el=ev.target.closest('[data-a]');if(!el)return;const {a,k,id,s}=el.dataset,i=+el.dataset.i,n=+el.dataset.n;
  if(a==='tab')sfx('tab');else if(a==='view')sfx('day');else if(!['tick','finish','power'].includes(a))sfx('click');
  if(a==='close'){$('#pop').innerHTML='';return}
@@ -311,6 +361,7 @@ document.addEventListener('click',ev=>{
  if(a==='signup')return account(true);
  if(a==='signout'){auth.signOut();return}
  if(a==='hist')return history(id);
+ if(a==='delpic'){try{localStorage.removeItem(PIC+k)}catch(e){}}
  if(a==='point'){el.closest('.card').querySelector('#pt').textContent=el.dataset.t;return}
  if(a==='w0'){if(setWeight($('#w0').value)){$('#pop').innerHTML='';render()}return}
  if(a==='w1'){if(setWeight($('#w1').value))render();return}
@@ -325,9 +376,9 @@ document.addEventListener('click',ev=>{
   if(r.ok){sfx('tick');if(l){const ws=l.sets.map(x=>+x.w||0),best=e.assist?Math.min(...ws):Math.max(...ws);
     const same=l.sets.filter(x=>e.body||+x.w===+r.w),reps=Math.max(0,...same.map(x=>+x.r));
     const rec=(!e.body&&(e.assist?+r.w<best:+r.w>best))||(same.length&&+r.r>reps);
-    if(rec)sfx('record');if(rec)popup('NEW RECORD!',e.name+': you beat last time.')}}}
+    if(rec)sfx('record');if(rec)popup('NEW RECORD!',e.name+': you beat last time.',1)}}}
  if(a==='more'){setRow(id,n);save(today)}
- if(a==='finish'){if(!Object.values(D().sets).some(x=>x.some(r=>r.ok)))return popup('Not yet','Tick at least one set first.');D().done=true;save(today);render();sfx('finish');return popup('QUEST CLEAR!','Streak: '+streak()+' days.')}
+ if(a==='finish'){if(!Object.values(D().sets).some(x=>x.some(r=>r.ok)))return popup('Not yet','Tick at least one set first.');D().done=true;save(today);render();sfx('finish');return popup('QUEST COMPLETE!','Streak: '+streak()+' days. Power level '+level().n+'.',1)}
  if(a==='addfood'){const x={slot:s,name:$(`[id="${s}-name"]`).value.trim()||s};M.forEach(([m])=>x[m]=parseFloat($(`[id="${s}-${m}"]`).value)||0);
   if(!M.some(([m])=>x[m]>0))return;D().food.push(x);save(today);if(el.dataset.save){const {slot,...meal}=x;S.main.saved.push(meal);save('main')}}
  if(a==='usemeal'){D().food.push({...S.main.saved[i],slot:s});save(today)}
@@ -338,7 +389,7 @@ document.addEventListener('click',ev=>{
  if(a==='delex'){S.main.plan[k].splice(i,1);save('main')}
  if(a==='addex'){const v=$('#add-'+k).value.trim();if(!v)return;S.main.plan[k].push({id:exId(v),sets:3,reps:'10'});save('main')}
  render();
-});
+}
 function onEdit(ev){
  const el=ev.target,c=el.dataset.c;if(!c)return;const {id,k,f}=el.dataset,i=+el.dataset.i,v=el.value;
  if(c==='set'){setRow(id,i)[f]=v.replace(',','.');save(today);return}
@@ -346,6 +397,7 @@ function onEdit(ev){
  if(c==='note'){D().note=v;save(today);return}
  if(c==='tm'){(D().tm||(D().tm={}))[k]=v.replace(',','.');save(today);return}
  if(ev.type!=='change')return;
+ if(c==='pic'){if(el.files[0])addPic(k,el.files[0]);return}
  if(c==='swap'){swapTo(k,v,$('#keep'+el.dataset.n).value);render()}
  if(c==='target'){S.main.targets[k]=v;save('main');render()}
  if(c==='graph'){graphEx=v;render()}
