@@ -193,7 +193,7 @@ function zap(mood){const sleep=mood==='sleep',happy=mood==='party';
  return `<svg viewBox="0 0 120 120" role="img" aria-label="Zap the mascot">${aura}${cape}<path d="M62 4 46 30h12l-6 16 24-28H63z" fill="#ffd23f"/><ellipse cx="60" cy="72" rx="44" ry="40" fill="#43e0d8"/><ellipse cx="60" cy="90" rx="26" ry="17" fill="#d9fffb"/>${band}${eyes}<ellipse cx="30" cy="76" rx="7" ry="4" fill="#ff4f7b"/><ellipse cx="90" cy="76" rx="7" ry="4" fill="#ff4f7b"/>${sleep?'<circle cx="60" cy="80" r="4" fill="#160a1f"/><text x="90" y="34" fill="#f4f2ff" font-size="20" font-weight="900">Zz</text>':happy?'<path d="M48 74q12 20 24 0z" fill="#160a1f"/>':'<path d="M50 76q10 9 20 0" fill="none" stroke="#160a1f" stroke-width="4" stroke-linecap="round"/>'}<path d="${happy?'M20 66 8 38M100 66l12-28':'M20 80 8 94M100 80l12 14'}" stroke="#43e0d8" stroke-width="9" stroke-linecap="round"/><ellipse cx="42" cy="111" rx="12" ry="6" fill="#2bb5ae"/><ellipse cx="78" cy="111" rx="12" ry="6" fill="#2bb5ae"/></svg>`}
 function buddy(type,d,date){const mood=type==='rest'?'sleep':d.done?'party':'hype';
  ti=0;const line=date===today?thoughts()[0]:'Just peeking ahead? I like the planning.';
- return `<div class="card"><div class="buddy" data-a="zap" role="button" tabindex="0">${zap(mood)}<div class="say" aria-live="polite">${esc(line)}</div></div><div class="row sp" style="margin-top:8px"><span class="mut">Tap Zap for more</span><button data-a="askq" data-k="">Ask Zap</button></div></div>`}
+ return `<div class="card"><div class="buddy" data-a="zap" role="button" tabindex="0">${zap(mood)}<div class="say" aria-live="polite">${esc(line)}</div></div><div class="row sp" style="margin-top:8px"><span class="mut">Tap Zap for more</span><button data-a="askq" data-k="">Quick questions</button></div>${askBox('zq')}</div>`}
 /* Zap's brain: everything he says comes from your own logs */
 const ate=(k,f)=>Math.round(((S.days[k]||{}).food||[]).reduce((a,x)=>a+(+x[f]||0),0));
 const pick=a=>a[Math.floor(Math.random()*a.length)];
@@ -218,9 +218,49 @@ function foodLine(){const T=S.main.targets,p=ate(today,'p'),cal=ate(today,'cal')
  if(!(+T.p||+T.cal))return 'Set your targets in the Food tab and I can track what is left for you.';
  if(!cal&&!p)return 'No food logged yet today. Add your meals so I can count.';
  const out=[];
- if(+T.p)out.push(p>=+T.p?'Protein target hit. Nice!':`Protein is ${Math.round(T.p-p)} g short. Paneer, curd, dal or milk can help.`);
+ if(+T.p)out.push(p>=+T.p?'Protein target hit. Nice!':`Protein is ${Math.round(T.p-p)} g short. ${mealIdea(T.p-p)}`);
  if(+T.cal)out.push(cal>+T.cal?'You are over on calories today. No stress, carry on as normal tomorrow.':`${Math.round(T.cal-cal)} kcal left, so eat your meals properly.`);
  return out.join(' ')}
+function mealIdea(short){const m=S.main.saved.filter(x=>+x.p>0);if(!m.length)return 'Paneer, curd, dal or milk can help. Save your regular meals and I can suggest one.';
+ const full=m.filter(x=>+x.p>=short).sort((a,b)=>(+a.cal||0)-(+b.cal||0))[0],x=full||m.slice().sort((a,b)=>+b.p-+a.p)[0];
+ return `Your saved ${x.name} has ${+x.p} g protein${+x.cal?` (${+x.cal} kcal)`:''}, which would ${full?'cover it':'cover part of it'}.`}
+/* type a question: answered from your own logs */
+const HELP='I did not get that. Try: "last leg press", "best shoulder press", "protein left", "am I on track", "today\'s workout" or "clean days".';
+const words=t=>t.toLowerCase().replace(/[^a-z ]/g,' ').split(/\s+/).map(w=>w.replace(/(?<=..[^s])s$/,'')).filter(Boolean);
+function findEx(q){const have=new Set(words(q)),seen=new Set(),hits=[];let max=0;
+ for(const [id,e] of Object.entries(S.main.ex)){if(seen.has(norm(e.name)))continue;seen.add(norm(e.name));
+  const sc=words(e.name).filter(w=>w.length>2&&w!=='machine'&&have.has(w)).length;if(!sc||sc<max)continue;if(sc>max){max=sc;hits.length=0}hits.push(id)}
+ return hits.slice(0,3)}
+function exAnswer(id,q){const e=S.main.ex[id],ks=Object.keys(S.days).filter(k=>doneSets(k,id).length).sort();if(!ks.length)return `${e.name}: no sets logged yet.`;
+ if(/\b(best|record|pr|max|heaviest|highest)\b/.test(q)){const b=topSet(e,ks.flatMap(k=>doneSets(k,id))),k=ks.find(k=>doneSets(k,id).some(r=>r.w===b.w&&r.r===b.r));return `${e.name} best: ${setText(e,b)}, on ${nice(k)}.`}
+ const k=ks[ks.length-1],plan=Object.values(S.main.plan).flat().find(p=>norm((S.main.ex[p.id]||{}).name)===norm(e.name))||{sets:3,reps:'8-12'};
+ return `${e.name}, ${k===today?'today':nice(k)}: ${doneSets(k,id).map(r=>setText(e,r)).join(', ')}. Next time: ${tip(e,plan,{sets:doneSets(k,id)})}`}
+const dayList=(type,label)=>type==='rest'?`${label} is a rest day.`:`${label} is ${NAMES[type]}: ${S.main.plan[type].map(p=>S.main.ex[p.id].name).join(', ')}.`;
+function answer(raw){const q=String(raw).toLowerCase().trim(),has=r=>r.test(q);
+ if(!q)return HELP;
+ if(has(/\b(pain|hurts?|injur\w*|dizzy|faint\w*)\b/))return 'Stop that exercise if something hurts, and get it checked. I cannot judge injuries from your logs.';
+ if(has(/\b(form|safe|creatine|supplements?|cook|recipe|steroids?)\b/))return 'That one is beyond my logs. Ask a trainer, or ask Claude in your chat.';
+ const day_=q.match(/\b(push|pull|legs|upper|lower) day\b/);if(day_){const t=day_[1];return dayList(t,'That day')}
+ if(has(/\btomorrow\b/))return dayList(typeOn(add(today,1)),'Tomorrow');
+ const ex=findEx(q);if(ex.length)return ex.map(id=>exAnswer(id,q)).join(' ');
+ if(has(/\b(clean|diet|cheat\w*|treats?)\b/)){const x=dietStats();return `${x.now} clean day${x.now===1?'':'s'} in a row, best ${x.best}. ${x.clean} clean and ${x.treats} treat days logged.`}
+ if(has(/\b(protein|calories?|kcal|carbs?|fats?|food|eat|ate|meals?|macros?)\b/)){const m=has(/carb/)?['c','g carbs']:has(/\bfats?\b/)?['f','g fat']:null;
+  if(m){const t=+S.main.targets[m[0]],v=ate(today,m[0]);return t?`${v} of ${t} ${m[1]} today, ${Math.max(0,t-v)} left.`:`${v} ${m[1]} today. Set a target in Food to see what is left.`}
+  const T=S.main.targets,p=ate(today,'p'),cal=ate(today,'cal'),out=[];
+  if(+T.p)out.push(p>=+T.p?`Protein target hit: ${p} g.`:`${Math.round(T.p-p)} g protein left (${p} of ${+T.p}). ${mealIdea(T.p-p)}`);
+  if(+T.cal)out.push(cal>+T.cal?`You are ${Math.round(cal-T.cal)} kcal over today. No stress.`:`${Math.round(T.cal-cal)} kcal left.`);
+  return out.join(' ')||`Today: ${cal} kcal, ${p} g protein. Set targets in Food to see what is left.`}
+ if(has(/\b(goal|track|target|lose|lost|gain)\b/)){const x=goalInfo();if(!x.cur)return 'Save your weight first, then I can track your goal.';
+  return x.done?`You are at ${x.cur} kg, inside your ${x.g.lo} to ${x.g.hi} kg goal.`:`You are at ${x.cur} kg with ${x.left} kg to go to reach ${x.g.lo} to ${x.g.hi} kg.${x.pace===null?' A few more weigh-ins and I can judge your pace.':x.need?` You need about ${x.need.toFixed(2)} kg a week. Last week your average changed by ${x.pace} kg.`:''}`}
+ if(has(/\bstreak\b/))return `Your gym streak is ${streak()} days.`;
+ if(has(/\b(level|xp|rank)\b/)){const l=level();return `Level ${l.n}, ${l.title}. ${500-l.into} XP to the next level.`}
+ if(has(/\b(weigh\w*|kg)\b/)){const w=weightOn(today);return w?`Your last saved weight is ${w} kg. ${trend()||''}`:'No weight saved yet.'}
+ if(has(/\b(cardio|treadmill)\b/)){const k=Object.keys(S.days).filter(k=>(S.days[k].cardio||[]).length).sort().pop();if(!k)return 'No cardio logged yet.';const c=cardioTotals(S.days[k].cardio,weightOn(k));return `Last cardio, ${nice(k)}: ${c.min} min, ${c.km} km, about ${c.cal} kcal.`}
+ if(has(/\b(week|report|doing|progress)\b/))return [weekLine(),gains()].filter(Boolean).join(' ');
+ if(has(/\b(today|workout|train\w*|plan|next|now)\b/))return `${dayList(typeOn(today),'Today')} ${nextUp()}`;
+ return HELP}
+const askBox=id=>`<div class="row" style="margin-top:8px;flex-wrap:nowrap;width:100%"><input id="${id}" class="zq" maxlength="100" placeholder="Ask about your logs" aria-label="Ask Zap a question" enterkeyhint="send"><button data-a="zq" data-k="${id}">Ask</button></div>`;
+function zapSay(text,mood){$('#pop').innerHTML=`<div class="over">${zap(mood||'hype')}<div class="say" style="max-height:35vh;overflow:auto">${esc(text)}</div><div style="width:100%;max-width:360px">${askBox('zq2')}</div><div class="row" style="justify-content:center">${ASK.map(([k,n])=>`<button data-a="askq" data-k="${k}">${n}</button>`).join('')}</div><button class="p" data-a="close">Close</button></div>`}
 function weekLine(){let done=0,on=0,asked=0;for(let n=0;n<7;n++){const k=add(today,-n),d=S.days[k];if(!d)continue;if(trained(k))done++;if(d.diet){asked++;if(d.diet==='yes')on++}}
  const l=level();return `Last 7 days: ${done} workout${done===1?"":"s"}${asked?`, on plan ${on} of ${asked} check-ins`:''}. Streak ${streak()}. ${500-l.into} XP to level ${l.n+1}.`}
 const HYPE=['One more rep than last time. That is the whole secret.','Heroes are built on boring days. Show up.','Your only rival is your last log. Beat that one.','Small plates still count. Keep stacking.','Clean form first, then the big numbers.','Drink some water, then come back swinging.'];
@@ -228,8 +268,7 @@ function thoughts(){return [nextUp(),D().weight?null:'You have not logged your w
 let ti=0;
 function poke(){const a=thoughts(),box=$('.buddy .say'),svg=$('.buddy svg');ti=(ti+1)%a.length;if(box)box.textContent=a[ti];if(svg){svg.classList.remove('jump');void svg.getBoundingClientRect();svg.classList.add('jump')}sfx('tick')}
 const ASK=[['now','What do I do now?'],['stats','How am I doing?'],['food','Food check'],['hype','Hype me up']];
-function askZap(q){const text=q==='now'?nextUp():q==='food'?foodLine():q==='stats'?[weekLine(),gains(),trend(),stalled()].filter(Boolean).join(' '):q==='hype'?pick(HYPE):'Ask me something.';
- $('#pop').innerHTML=`<div class="over">${zap(q==='hype'?'party':'hype')}<div class="say">${esc(text)}</div><div class="row" style="justify-content:center">${ASK.map(([k,n])=>`<button data-a="askq" data-k="${k}">${n}</button>`).join('')}</div><button class="p" data-a="close">Close</button></div>`}
+function askZap(q){zapSay(q==='now'?nextUp():q==='food'?foodLine():q==='stats'?[weekLine(),gains(),trend(),stalled()].filter(Boolean).join(' '):q==='hype'?pick(HYPE):'Ask me about your lifts, food, weight or plan.',q==='hype'?'party':'hype')}
 
 /* daily missions */
 function missions(){const d=D(),rest=typeOn(today)==='rest',T=+S.main.targets.p;
@@ -388,10 +427,15 @@ const unit=e=>e.time?'sec':'reps';
 const fmt=(e,r)=>(e.body?'':r.w+' kg × ')+r.r+' '+unit(e)+' · '+(r.rir==='0'?'failure':r.rir+' left');
 const nice=d=>day(d).toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'});
 function tip(e,p,l){if(!l)return 'First time. Pick a weight you can control.';
- const top=Math.max(...String(p.reps).split('-').map(Number));
- const hit=l.sets.length>=p.sets&&l.sets.every(r=>+r.r>=top&&r.rir!=='0');
- if(!hit)return 'Beat last time by one rep.';
- return e.time?'Hold a few seconds longer.':e.body?'Add a rep to each set.':e.assist?'Level up: use less assistance.':'Level up: add a little weight.'}
+ const nums=String(p.reps).split('-').map(Number).filter(Boolean),low=nums[0]||8,top=nums[nums.length-1]||low;
+ if(e.time)return `Hold for ${Math.max(...l.sets.map(r=>+r.r))+5} sec.`;
+ if(e.body){const best=Math.max(...l.sets.map(r=>+r.r));return `Try ${best+1} reps.`}
+ const w=(e.assist?Math.min:Math.max)(...l.sets.map(r=>+r.w)),at=l.sets.filter(r=>+r.w===w),most=Math.max(...at.map(r=>+r.r)),least=Math.min(...at.map(r=>+r.r));
+ const step=w<10?1:2.5,harder=r1(e.assist?Math.max(0,w-step):w+step),easier=r1(e.assist?w+step:Math.max(0,w-step));
+ const hit=l.sets.length>=p.sets&&at.length===l.sets.length&&least>=top&&at.every(r=>r.rir!=='0'),easy=least>=low&&at.every(r=>r.rir==='3+');
+ if(hit||easy)return `Try ${harder} kg${e.assist?' assistance':''} for ${low} reps${easy&&!hit?'. Last time looked easy':''}.`;
+ if(most<low&&at.some(r=>r.rir==='0'))return `Go to ${easier} kg${e.assist?' assistance':''} and get ${low} clean reps.`;
+ return most>=top?`Stay at ${w} kg and get ${top} reps on every set.`:`Stay at ${w} kg and get ${most+1} reps.`}
 
 function train(){
  const vi=view===null?idxOn(today):view,type=CYCLE[vi];
@@ -483,7 +527,7 @@ function cardio(){
  const past=Object.keys(S.days).filter(k=>k<today&&(S.days[k].cardio||[]).length).sort().reverse().slice(0,10);
  h+=`<div class="card"><h2>History</h2>${past.length?past.map(k=>{const x=S.days[k],c=cardioTotals(x.cardio,weightOn(k)),m=x.tm||{};return `<div style="margin-top:10px"><b>${nice(k)}</b> · ${c.min} min<div class="mut">App: ${c.km} km, ${c.cal} kcal. Treadmill: ${esc(m.km||'–')} km, ${esc(m.cal||'–')} kcal.<br>${x.cardio.map(b=>esc(b.min+' min @ '+b.speed+' km/h, '+b.incline+'%')).join(' → ')}</div></div>`}).join(''):'<p class="mut">Past sessions show up here.</p>'}</div>`;
  return h}
-const VER='26 Dec · v13';
+const VER='26 Dec · v14';
 const clarity=()=>S.main.opt.glass??55;
 const blurPx=()=>S.main.opt.blur??10;
 function glass(){const c=clarity()/100,r=document.documentElement.style;r.setProperty('--ga',(.92-.82*c).toFixed(2));r.setProperty('--gb',blurPx()+'px');document.body.classList.toggle('glass',c>0)}
@@ -541,6 +585,7 @@ function handle(ev){
  if(a==='goaledit'){$('#gform').hidden=!$('#gform').hidden;return}
  if(a==='goalsave')return goalSave();
  if(a==='zap')return poke();
+ if(a==='zq'){const v=$('#'+k).value.trim();if(v)zapSay(answer(v));return}
  if(a==='askq')return askZap(k);
  if(a==='dietopen')return dietAsk(true);
  if(a==='dietview')return dietView();
@@ -592,6 +637,7 @@ function onEdit(ev){
  if(c==='plan'){S.main.plan[k][i][f]=f==='sets'?Math.max(1,parseInt(v)||1):v;save('main')}
 }
 document.addEventListener('input',onEdit);
+document.addEventListener('keydown',ev=>{if(ev.key==='Enter'&&ev.target.classList.contains('zq')){const v=ev.target.value.trim();if(v){ev.target.blur();zapSay(answer(v))}}});
 document.addEventListener('change',onEdit);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&iso(new Date())!==today){today=iso(new Date());view=null;render()}
  if(!document.hidden&&!$('#pop').innerHTML)nextAsk()});
