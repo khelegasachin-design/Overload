@@ -483,10 +483,11 @@ function cardio(){
  const past=Object.keys(S.days).filter(k=>k<today&&(S.days[k].cardio||[]).length).sort().reverse().slice(0,10);
  h+=`<div class="card"><h2>History</h2>${past.length?past.map(k=>{const x=S.days[k],c=cardioTotals(x.cardio,weightOn(k)),m=x.tm||{};return `<div style="margin-top:10px"><b>${nice(k)}</b> · ${c.min} min<div class="mut">App: ${c.km} km, ${c.cal} kcal. Treadmill: ${esc(m.km||'–')} km, ${esc(m.cal||'–')} kcal.<br>${x.cardio.map(b=>esc(b.min+' min @ '+b.speed+' km/h, '+b.incline+'%')).join(' → ')}</div></div>`}).join(''):'<p class="mut">Past sessions show up here.</p>'}</div>`;
  return h}
-const VER='26 Dec · v12';
+const VER='26 Dec · v13';
 const clarity=()=>S.main.opt.glass??55;
-function glass(){const c=clarity()/100,r=document.documentElement.style;r.setProperty('--ga',(.92-.82*c).toFixed(2));r.setProperty('--gb',(18-14*c).toFixed(0)+'px');document.body.classList.toggle('glass',c>0)}
-const glassCard=()=>`<div class="card"><h2>Glass look</h2><div class="row sp mut"><span>Solid</span><span>Clear</span></div><input id="gl" type="range" min="0" max="100" step="5" value="${clarity()}" data-c="glass" aria-label="Glass clarity"><div class="mut">Slide all the way left to turn glass off.</div></div>`;
+const blurPx=()=>S.main.opt.blur??10;
+function glass(){const c=clarity()/100,r=document.documentElement.style;r.setProperty('--ga',(.92-.82*c).toFixed(2));r.setProperty('--gb',blurPx()+'px');document.body.classList.toggle('glass',c>0)}
+const glassCard=()=>`<div class="card"><h2>Glass look</h2><div class="row sp mut"><span>Solid</span><span>Clear</span></div><input id="gl" type="range" min="0" max="100" step="5" value="${clarity()}" data-c="glass" aria-label="Glass clarity"><div class="row sp mut" style="margin-top:10px"><span>No blur</span><span>Blurry</span></div><input id="gbl" type="range" min="0" max="20" step="1" value="${blurPx()}" data-c="blur" aria-label="Blur behind the glass"><div class="mut">Top slider all the way left turns glass off. Bottom slider all the way left keeps your picture sharp.</div></div>`;
 function settings(){
  const o=S.main.opt;
  let h=`<h1>Settings</h1>${glassCard()}<div class="card"><h2>Fun and prompts</h2>${[['loading','Loading screen'],['popups','Pop-ups'],['sound','Sounds'],['weigh','Ask my weight on open'],['diet','Diet check after 9 PM'],['report','Weekly report on Push day']].map(([k,n])=>`<div class="row sp" style="margin-top:8px"><span>${n}</span><button data-a="opt" data-k="${k}" class="${o[k]!==false?'on':''}">${o[k]!==false?'On':'Off'}</button></div>`).join('')}</div>
@@ -576,6 +577,7 @@ function handle(ev){
 function onEdit(ev){
  const el=ev.target,c=el.dataset.c;if(!c)return;const {id,k,f}=el.dataset,i=+el.dataset.i,v=el.value;
  if(c==='glass'){S.main.opt.glass=+v;glass();if(ev.type==='change')save('main');return}
+ if(c==='blur'){S.main.opt.blur=+v;glass();if(ev.type==='change')save('main');return}
  if(c==='set'){setRow(id,i)[f]=v.replace(',','.');save(today);return}
  if(c==='mins'){D().mins=v;save(today);return}
  if(c==='note'){D().note=v;save(today);return}
