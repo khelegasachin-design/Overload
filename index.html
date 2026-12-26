@@ -69,7 +69,37 @@ textarea{font:inherit;width:100%;color:var(--fg);background:var(--bg);border:2px
 .cal .cell{padding:7px 0;font-size:12px;box-shadow:none}
 .cal .cell.yes{background:#3ddc84;border-color:#3ddc84;color:#062012}
 .cal .cell.treat{background:#ffd23f;border-color:#ffd23f;color:#201600}
-@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+.over.load{background:radial-gradient(circle at 50% 48%,#3b2a86,#160f38 55%,#08061a);gap:10px}
+.sky{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.load>:not(.sky){position:relative}
+.ember{position:absolute;bottom:-12px;width:6px;height:6px;border-radius:50%;box-shadow:0 0 10px 2px #fff6;animation:rise 3s linear infinite}
+.title{font:400 min(10.5vw,48px)/1.1 'Dela Gothic One',system-ui,sans-serif;white-space:nowrap;transform:skewY(-5deg)}
+.title span{display:inline-block;color:#ffd23f;text-shadow:3px 3px 0 #ff4f7b,6px 6px 0 #5b2bd6,0 0 22px #ffd23f88;animation:slam .5s cubic-bezier(.2,1.6,.4,1) both}
+.stage{width:240px;height:240px;display:flex;align-items:center;justify-content:center;flex:none}
+.over .stage svg{width:150px;position:relative;animation:bob 1.6s ease-in-out infinite}
+.go .stage svg{animation:shake .1s linear infinite}
+.aura{position:absolute;width:170px;height:170px;border-radius:50%;background:radial-gradient(circle,#43e0d8aa,#b57bff55 55%,transparent 70%);animation:breathe 1.6s ease-in-out infinite}
+.go .aura{background:radial-gradient(circle,#fff7c2dd,#ffd23f88 45%,transparent 70%);animation:grow 1.9s ease-in forwards}
+.ring{position:absolute;width:150px;height:150px;border-radius:50%;border:3px solid #43e0d8;animation:wave 2.1s ease-out infinite both}
+.ring.r2{animation-delay:.7s;border-color:#ff4f7b}.ring.r3{animation-delay:1.4s;border-color:#ffd23f}
+.go .ring{animation-duration:.7s}.go .r2{animation-delay:.23s}.go .r3{animation-delay:.46s}
+.orbit{position:absolute;left:50%;top:50%;animation:spin 4s linear infinite}
+.go .orbit{animation-duration:.7s}
+.orbit b{position:absolute;width:14px;height:14px;margin:-7px;border-radius:50%;box-shadow:0 0 14px 4px #fff7}
+.chips{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.chips span{border:2px solid #ffffff33;background:#ffffff14;border-radius:99px;padding:5px 10px;font-size:13px;font-weight:700}
+.pct{font:400 40px 'Dela Gothic One',system-ui,sans-serif;color:#fff;font-variant-numeric:tabular-nums}
+.meter{width:240px;height:18px;border:2px solid #fff;border-radius:99px;overflow:hidden;box-shadow:0 0 18px #ffd23f}
+.meter i{display:block;height:100%;width:0;background:repeating-linear-gradient(-45deg,#ffd23f 0 10px,#ff4f7b 10px 20px)}
+.boom{position:fixed;left:50%;top:50%;z-index:31;pointer-events:none}
+.boom i{position:absolute;width:8px;height:42px;border-radius:8px;margin:-21px -4px;animation:boom .65s ease-out forwards}
+@keyframes rise{to{transform:translateY(-105vh) scale(.3);opacity:0}}
+@keyframes slam{from{opacity:0;transform:translateY(-60px) scale(2.4)}}
+@keyframes breathe{50%{transform:scale(1.25)}}
+@keyframes grow{to{transform:scale(1.9)}}
+@keyframes wave{from{transform:scale(.6);opacity:1}to{transform:scale(1.9);opacity:0}}
+@keyframes boom{from{transform:rotate(var(--a)) translateY(0)}to{transform:rotate(var(--a)) translateY(-70vh);opacity:0}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}.ring,.ember,.boom{display:none}}
 </style>
 </head><body>
 <div id="app"></div><nav id="nav"></nav><div id="pop"></div>
@@ -268,14 +298,29 @@ function sfx(kind){if(!S.main.opt.sound)return;try{ac=ac||new(window.AudioContex
  if(kind==='tick')tone(880,0,.07,'sine',.08,1320);
  if(kind==='record')[523,659,784,1047,784,1047,1319].forEach((f,i)=>tone(f,i*.1,i===6?.5:.12));
  if(kind==='finish'){[392,392,392,523].forEach((f,i)=>tone(f,i*.16,i===3?.5:.13,'sawtooth',.05));[659,784,1047].forEach((f,i)=>tone(f,.95,.9,'square',.035))}
- if(kind==='power'){tone(90,0,1.5,'sawtooth',.07,900);tone(180,0,1.5,'square',.03,1800);[1047,1319,1568].forEach(f=>tone(f,1.5,.6,'square',.04))}}catch(e){}}
+ if(kind==='power'){tone(70,0,2.2,'sawtooth',.06,700);tone(140,0,2.2,'square',.025,1400);
+  let at=0,gap=.24;for(let i=0;at<1.9;i++){tone(440*Math.pow(2,i/12),at,.06,'square',.04);at+=gap;gap=Math.max(.06,gap*.86)}
+  [1047,1319,1568,2093].forEach((f,i)=>tone(f,1.9+i*.07,.14,'triangle',.07))}
+ if(kind==='boom'){tone(220,0,.7,'sine',.3,35);tone(110,0,.5,'sawtooth',.1,30);[523,659,784,1047].forEach(f=>tone(f,.08,.8,'square',.025));[2093,2637,3136].forEach((f,i)=>tone(f,.2+i*.08,.3,'sine',.04))}}catch(e){}}
 function popup(title,text,party){if(!S.main.opt.popups)return;$('#pop').innerHTML=`<div class="over" data-a="close"><div class="lines"></div>${party?confetti()+zap('party'):''}<div class="big pop">${esc(title)}</div><div>${esc(text)}</div><div class="mut">Tap to continue</div></div>`}
 function weighAsk(){if(!S.main.opt.weigh||D().weight)return dietAsk();$('#pop').innerHTML=`<div class="over"><h2>Today's weight</h2><input id="w0" inputmode="decimal" placeholder="kg" style="max-width:180px" aria-label="Weight in kg"><div class="row"><button class="p" data-a="w0">Save</button><button data-a="w0skip">Skip</button></div></div>`}
+const COLS=['#ff4f7b','#ffd23f','#43e0d8','#b57bff','#3ddc84'];
+const many=(n,f)=>Array.from({length:n},(_,i)=>f(i,Math.random())).join('');
+function scene(){return `<div class="sky" aria-hidden="true"><div class="lines"></div>${many(36,(i,r)=>`<i class="ember" style="left:${r*100}%;background:${COLS[i%5]};animation-delay:${-Math.random()*4}s;animation-duration:${2.5+Math.random()*2.5}s"></i>`)}</div>`}
+const stage=()=>`<div class="stage"><i class="ring"></i><i class="ring r2"></i><i class="ring r3"></i><div class="aura"></div>${zap('hype')}<div class="orbit" aria-hidden="true">${many(3,i=>`<b style="transform:rotate(${i*120}deg) translateX(105px);background:${COLS[i+1]}"></b>`)}</div></div>`;
+const title=()=>`<div class="title" role="img" aria-label="Overload">${[...'OVERLOAD'].map((c,i)=>`<span aria-hidden="true" style="animation-delay:${i*.07}s">${c}</span>`).join('')}</div>`;
 function intro(){if(!S.main.opt.loading)return weighAsk();
- $('#pop').innerHTML=`<div class="over"><div class="lines"></div><div class="big pop">OVERLOAD</div><button class="p pulse" data-a="power">⚡ Tap to power up</button></div>`}
-function powerUp(){sfx('power');
- $('#pop').innerHTML=`<div class="over"><div class="lines" style="animation-duration:1.5s"></div><div class="big pop shake">OVERLOAD</div><div>Charging power level…</div><div class="bar" style="width:220px"><i style="width:100%;animation:fill 1.5s ease-in"></i></div></div>`;
- setTimeout(()=>{$('#pop').innerHTML='<div class="flash"></div>';setTimeout(()=>{$('#pop').innerHTML='';weighAsk()},450)},1550)}
+ const h=new Date().getHours(),hi=h<12?'Good morning, fighter.':h<17?'Good afternoon, fighter.':'Good evening, fighter.',l=level(),n=streak();
+ $('#pop').innerHTML=`<div class="over load">${scene()}<div class="mut">${hi}</div>${title()}${stage()}<div class="chips"><span>🔥 ${n} day streak</span><span>Lv ${l.n} ${l.title}</span><span>${NAMES[typeOn(today)]} day</span></div><button class="p pulse" data-a="power">⚡ Tap to power up</button></div>`}
+let charging;
+function powerUp(){sfx('power');clearInterval(charging);
+ const lines=['Waking up Zap…','Loading your records…','Heating up the iron…','MAXIMUM POWER!'];
+ $('#pop').innerHTML=`<div class="over load go">${scene()}${title()}${stage()}<div class="pct" id="pct">0%</div><div class="meter"><i id="fill"></i></div><div id="step" aria-live="polite">${lines[0]}</div></div>`;
+ const t0=Date.now();
+ charging=setInterval(()=>{const k=Math.min(1,(Date.now()-t0)/1900),el=$('#pct');if(!el)return clearInterval(charging);
+  el.textContent=Math.round(k*k*100)+'%';$('#fill').style.width=k*k*100+'%';$('#step').textContent=lines[Math.min(3,Math.floor(k*k*3.99))];
+  if(k<1)return;clearInterval(charging);
+  setTimeout(()=>{sfx('boom');$('#pop').innerHTML=`<div class="flash"></div><div class="boom" aria-hidden="true">${many(28,i=>`<i style="--a:${i*360/28}deg;background:${COLS[i%5]}"></i>`)}</div>`;setTimeout(()=>{$('#pop').innerHTML='';weighAsk()},650)},350)},40)}
 
 /* history */
 const norm=n=>String(n||'').toLowerCase().replace(/[^a-z0-9]/g,'').replace(/s$/,'');
