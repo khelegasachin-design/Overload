@@ -83,6 +83,13 @@ textarea{font:inherit;width:100%;color:var(--fg);background:var(--bg);border:2px
 .week i{flex:1;height:10px;border-radius:9px;background:var(--bg)}
 .week i.yes{background:#3ddc84}.week i.treat{background:#ffd23f}
 .cal .cell.sel{outline:3px solid #fff}
+body.glass #app .card,body.glass #app .g4>button,body.glass #app .row>button:not(.p):not(.on),body.glass #app .card>button:not(.p):not(.on):not(.dopen){background:linear-gradient(135deg,rgba(255,255,255,calc(var(--ga)*.14)),rgba(255,255,255,.02) 45%,rgba(255,255,255,.07)),rgba(29,26,64,var(--ga));-webkit-backdrop-filter:blur(var(--gb)) saturate(1.7);backdrop-filter:blur(var(--gb)) saturate(1.7);border:1px solid rgba(255,255,255,.22);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 -1px 0 rgba(255,255,255,.08),0 8px 24px rgba(0,0,0,.25)}
+body.glass #app .card{border-radius:22px;text-shadow:0 1px 3px rgba(0,0,0,.7)}
+body.glass #app .card button{text-shadow:none}
+body.glass #app .g4>button,body.glass #app .row>button,body.glass #app .card>button:not(.dopen){border-radius:99px}
+body.glass #app .g4>button.on{background:var(--cy)}
+body.glass #app .card input:not([type=range]):not([type=file]),body.glass #app .card select,body.glass #app .card textarea,body.glass #app .say{background:rgba(18,16,42,calc(var(--ga)*.6 + .2));border-color:rgba(255,255,255,.2)}
+#app input[type=range]{padding:0;border:0;background:none;accent-color:var(--cy)}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
 </head><body>
@@ -476,10 +483,13 @@ function cardio(){
  const past=Object.keys(S.days).filter(k=>k<today&&(S.days[k].cardio||[]).length).sort().reverse().slice(0,10);
  h+=`<div class="card"><h2>History</h2>${past.length?past.map(k=>{const x=S.days[k],c=cardioTotals(x.cardio,weightOn(k)),m=x.tm||{};return `<div style="margin-top:10px"><b>${nice(k)}</b> · ${c.min} min<div class="mut">App: ${c.km} km, ${c.cal} kcal. Treadmill: ${esc(m.km||'–')} km, ${esc(m.cal||'–')} kcal.<br>${x.cardio.map(b=>esc(b.min+' min @ '+b.speed+' km/h, '+b.incline+'%')).join(' → ')}</div></div>`}).join(''):'<p class="mut">Past sessions show up here.</p>'}</div>`;
  return h}
-const VER='26 Dec · v11';
+const VER='26 Dec · v12';
+const clarity=()=>S.main.opt.glass??55;
+function glass(){const c=clarity()/100,r=document.documentElement.style;r.setProperty('--ga',(.92-.82*c).toFixed(2));r.setProperty('--gb',(18-14*c).toFixed(0)+'px');document.body.classList.toggle('glass',c>0)}
+const glassCard=()=>`<div class="card"><h2>Glass look</h2><div class="row sp mut"><span>Solid</span><span>Clear</span></div><input id="gl" type="range" min="0" max="100" step="5" value="${clarity()}" data-c="glass" aria-label="Glass clarity"><div class="mut">Slide all the way left to turn glass off.</div></div>`;
 function settings(){
  const o=S.main.opt;
- let h=`<h1>Settings</h1><div class="card"><h2>Fun and prompts</h2>${[['loading','Loading screen'],['popups','Pop-ups'],['sound','Sounds'],['weigh','Ask my weight on open'],['diet','Diet check after 9 PM'],['report','Weekly report on Push day']].map(([k,n])=>`<div class="row sp" style="margin-top:8px"><span>${n}</span><button data-a="opt" data-k="${k}" class="${o[k]!==false?'on':''}">${o[k]!==false?'On':'Off'}</button></div>`).join('')}</div>
+ let h=`<h1>Settings</h1>${glassCard()}<div class="card"><h2>Fun and prompts</h2>${[['loading','Loading screen'],['popups','Pop-ups'],['sound','Sounds'],['weigh','Ask my weight on open'],['diet','Diet check after 9 PM'],['report','Weekly report on Push day']].map(([k,n])=>`<div class="row sp" style="margin-top:8px"><span>${n}</span><button data-a="opt" data-k="${k}" class="${o[k]!==false?'on':''}">${o[k]!==false?'On':'Off'}</button></div>`).join('')}</div>
  <div class="card"><h2>Today in the cycle</h2><div class="mut">Change this if you shift a day.</div><select data-c="cycle" aria-label="Today in cycle" style="margin-top:8px">${CYCLE.map((c,i)=>{const a=[...S.main.anchors].reverse().find(a=>a.date<=today)||S.main.anchors[0];const cur=((a.i+diff(a.date,today))%7+7)%7;return `<option value="${i}" ${i===cur?'selected':''}>Day ${i+1}: ${NAMES[c]}</option>`}).join('')}</select></div>`;
  for(const k in S.main.plan){h+=`<div class="card"><h2>${NAMES[k]}</h2>`;
   S.main.plan[k].forEach((p,i)=>{const b=`data-k="${k}" data-i="${i}"`;
@@ -488,7 +498,7 @@ function settings(){
  return h+`<div class="mut" style="margin-top:12px">App version ${VER}</div>`+picCard()+backupCard()+`<div class="card"><h2>Move my data</h2><div class="mut">Copy on the old app, paste on the new one. Restore replaces what is here.</div><textarea id="bk" rows="3" placeholder="Paste backup here" aria-label="Backup text" style="margin-top:8px"></textarea><div class="row" style="margin-top:8px"><button data-a="backup">Copy backup</button><button data-a="restore">Restore</button></div></div>`;
 }
 function render(){
- const y=scrollY;
+ const y=scrollY;glass();
  const COL={push:'#ff4f5e',pull:'#3da5ff',legs:'#3ddc84',upper:'#b57bff',lower:'#ff9f2e',rest:'#43e0d8'};
  document.documentElement.style.setProperty('--day',tab==='train'?COL[viewType()]:{cardio:'#ff6fd8',food:'#3ddc84',progress:'#3da5ff',records:'#ffd23f',settings:'#b57bff'}[tab]);
  const src=tab==='train'&&pic(viewType()),wall=$('#wall');wall.hidden=!src;wall.style.backgroundImage=src?`url("${src}")`:'';document.body.classList.toggle('walled',!!src);
@@ -565,6 +575,7 @@ function handle(ev){
 }
 function onEdit(ev){
  const el=ev.target,c=el.dataset.c;if(!c)return;const {id,k,f}=el.dataset,i=+el.dataset.i,v=el.value;
+ if(c==='glass'){S.main.opt.glass=+v;glass();if(ev.type==='change')save('main');return}
  if(c==='set'){setRow(id,i)[f]=v.replace(',','.');save(today);return}
  if(c==='mins'){D().mins=v;save(today);return}
  if(c==='note'){D().note=v;save(today);return}
