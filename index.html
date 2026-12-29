@@ -498,7 +498,7 @@ function train(){
 const M=[['cal','Calories'],['p','Protein g'],['c','Carbs g'],['f','Fat g']];
 function food(){
  const d=D(),T=S.main.targets,sum=k=>Math.round(d.food.reduce((a,x)=>a+(+x[k]||0),0)*10)/10;
- let h=`<h1>Food</h1>${tools()}${dietCard()}<div class="card">`;
+ let h=`<h1>Food</h1>${tools()}<button class="p" data-a="fhopen" style="width:100%;margin-top:12px">📅 Food history</button>${dietCard()}<div class="card">`;
  M.forEach(([k,n])=>{const s=sum(k),t=+T[k]||0,left=Math.round((t-s)*10)/10;
   h+=`<div style="margin:8px 0"><div class="row sp"><b>${n}</b><span>${s}${t?` / ${t} · ${left>=0?left+' left':-left+' over'}`:''}</span></div><div class="bar"><i style="width:${t?Math.min(100,s/t*100):0}%"></i></div></div>`});
  h+=`<div class="mut">Daily targets</div><div class="g4">${M.map(([k,n])=>`<input id="t-${k}" inputmode="decimal" data-c="target" data-k="${k}" value="${esc(T[k]??'')}" placeholder="${n}" aria-label="${n} target">`).join('')}</div></div>`;
@@ -558,7 +558,7 @@ function cardio(){
  const past=Object.keys(S.days).filter(k=>k<today&&(S.days[k].cardio||[]).length).sort().reverse().slice(0,10);
  h+=`<div class="card"><h2>History</h2>${past.length?past.map(k=>{const x=S.days[k],c=cardioTotals(x.cardio,weightOn(k)),m=x.tm||{};return `<div style="margin-top:10px"><b>${nice(k)}</b> · ${c.min} min<div class="mut">App: ${c.km} km, ${c.cal} kcal. Treadmill: ${esc(m.km||'–')} km, ${esc(m.cal||'–')} kcal.<br>${x.cardio.map(b=>esc(b.min+' min @ '+b.speed+' km/h, '+b.incline+'%')).join(' → ')}</div></div>`}).join(''):'<p class="mut">Past sessions show up here.</p>'}</div>`;
  return h}
-const VER='27 Dec · v15';
+const VER='29 Dec · v16';
 const clarity=()=>S.main.opt.glass??55;
 const blurPx=()=>S.main.opt.blur??10;
 function glass(){const c=clarity()/100,r=document.documentElement.style;r.setProperty('--ga',(.92-.82*c).toFixed(2));r.setProperty('--gb',blurPx()+'px');document.body.classList.toggle('glass',c>0)}
@@ -594,6 +594,25 @@ function liven(){const key=tab+':'+view,fresh=key!==shown;shown=key;
  if(!fresh||!moving())return;const app=$('#app');app.classList.add('enter');clearTimeout(liven.t);liven.t=setTimeout(()=>app.classList.remove('enter'),900);
  app.querySelectorAll('.big,.dnum').forEach(el=>{const m=el.textContent.match(/^(\D*)(\d+(\.\d+)?)(\D*)$/);if(!m||!+m[2])return;const text=el.textContent,t0=performance.now(),dp=m[3]?m[3].length-1:0;
   const step=now=>{const k=Math.min(1,(now-t0)/600);el.textContent=k<1?m[1]+(m[2]*(1-(1-k)**3)).toFixed(dp)+m[4]:text;if(k<1&&el.isConnected)requestAnimationFrame(step)};requestAnimationFrame(step)})}
+
+/* food history */
+let fh={mode:'week',back:0,open:''};
+function fhRange(){const days=(from,n)=>Array.from({length:n},(_,i)=>add(from,i));
+ if(fh.mode==='week'){const from=add(pushDay(),-7*fh.back),d=days(from,7);return {days:d,title:nice(d[0])+' to '+nice(d[6])}}
+ const t=day(today),m=new Date(t.getFullYear(),t.getMonth()-fh.back,1,12),n=new Date(m.getFullYear(),m.getMonth()+1,0).getDate();
+ return {days:days(iso(m),n),title:m.toLocaleDateString('en-IN',{month:'long',year:'numeric'})}}
+const meals=k=>((S.days[k]||{}).food||[]);
+const grams=(k,f)=>Math.round(meals(k).reduce((a,x)=>a+(+x[f]||0),0)*10)/10;
+function fhBars(days,f,label,color){const v=days.map(k=>grams(k,f)),T=+S.main.targets[f]||0,top=Math.max(T,...v,1),w=300/days.length;
+ return `<div class="card"><h2>${label}</h2><svg viewBox="0 0 300 118" role="img" aria-label="${label} each day"><text x="0" y="9" fill="#a9a4d6" font-size="9">${Math.round(top)}${T?' · dashed line is your target '+T:''}</text>${v.map((n,i)=>n?`<rect x="${i*w+w*.12}" y="${100-n/top*84}" width="${w*.76}" height="${n/top*84}" rx="2" fill="${color}"/>`:'').join('')}${T?`<line x1="0" x2="300" y1="${100-T/top*84}" y2="${100-T/top*84}" stroke="#fff" stroke-dasharray="4 4" opacity=".7"/>`:''}<line x1="0" x2="300" y1="100" y2="100" stroke="#37336b"/>${days.map((k,i)=>days.length<8||i%5===0?`<text x="${i*w+w/2}" y="113" fill="#a9a4d6" font-size="9" text-anchor="middle">${days.length<8?day(k).toLocaleDateString('en-IN',{weekday:'short'}):day(k).getDate()}</text>`:'').join('')}</svg></div>`}
+function foodHistory(){const r=fhRange(),logged=r.days.filter(k=>meals(k).length),keep=($('.sheet')||{}).scrollTop||0;
+ const sum=f=>logged.reduce((a,k)=>a+grams(k,f),0),first=Object.keys(S.days).filter(k=>meals(k).length).sort()[0],older=first&&first<r.days[0];
+ const list=logged.slice().reverse().map(k=>`<div class="card"><button class="dopen" data-a="fhday" data-k="${k}" aria-expanded="${fh.open===k}" style="display:block;width:100%"><div class="row sp" style="flex-wrap:nowrap"><b>${nice(k)}</b><span>${Math.round(grams(k,'cal'))} kcal ${fh.open===k?'▴':'▾'}</span></div><div class="mut">Protein ${grams(k,'p')} g · Carbs ${grams(k,'c')} g · Fat ${grams(k,'f')} g</div></button>${fh.open===k?['Breakfast','Lunch','Dinner','Snack'].map(slot=>{const m=meals(k).filter(x=>x.slot===slot);return m.length?`<p style="margin:10px 0 0;color:var(--gold)">${slot}</p>`+m.map(x=>`<div style="margin-top:4px">${esc(x.name)}<br><span class="mut">${esc(x.cal||0)} kcal · P ${esc(x.p||0)} · C ${esc(x.c||0)} · F ${esc(x.f||0)}</span></div>`).join(''):''}).join(''):''}</div>`).join('');
+ $('#pop').innerHTML=`<div class="over sheet"><div class="wrap"><div class="row sp"><h2>Food history</h2><button data-a="close">Close</button></div>
+ <div class="row" style="margin-top:10px">${[['week','Week'],['month','Month']].map(([m,n])=>`<button data-a="fhmode" data-k="${m}" class="${fh.mode===m?'on':''}" style="flex:1">${n}</button>`).join('')}</div>
+ <div class="row sp" style="margin-top:10px;flex-wrap:nowrap"><button data-a="fhgo" data-n="${fh.back+1}" aria-label="Earlier" ${older?'':'disabled style="opacity:.3"'}>‹</button><b>${r.title}</b><button data-a="fhgo" data-n="${fh.back-1}" aria-label="Later" ${fh.back?'':'disabled style="opacity:.3"'}>›</button></div>
+ ${logged.length?`<div class="card"><h2>Average per logged day</h2><div class="stats" style="grid-template-columns:1fr 1fr">${[['cal','kcal'],['p','protein g'],['c','carbs g'],['f','fat g']].map(([f,n])=>`<div><b class="big">${Math.round(sum(f)/logged.length)}</b><span class="mut">${n}</span></div>`).join('')}</div><p class="mut" style="margin-bottom:0">${logged.length} day${logged.length===1?'':'s'} logged. Total ${Math.round(sum('cal'))} kcal and ${Math.round(sum('p'))} g protein.</p></div>${fhBars(r.days,'cal','Calories','#3ddc84')}${fhBars(r.days,'p','Protein g','#43e0d8')}${list}`:'<div class="card">No food logged in these days.</div>'}</div></div>`;
+ $('.sheet').scrollTop=keep}
 
 function settings(){
  const o=S.main.opt;
@@ -649,6 +668,10 @@ function handle(ev){
  if(a==='goaledit'){$('#gform').hidden=!$('#gform').hidden;return}
  if(a==='goalsave')return goalSave();
  if(a==='zap')return poke();
+ if(a==='fhopen'){fh={mode:'week',back:0,open:''};return foodHistory()}
+ if(a==='fhmode'){fh={mode:k,back:0,open:''};return foodHistory()}
+ if(a==='fhgo'){fh.back=Math.max(0,n);fh.open='';return foodHistory()}
+ if(a==='fhday'){fh.open=fh.open===k?'':k;return foodHistory()}
  if(a==='muscle')return muscleInfo(k);
  if(a==='zq'){const v=$('#'+k).value.trim();if(v)zapSay(answer(v));return}
  if(a==='askq')return askZap(k);
