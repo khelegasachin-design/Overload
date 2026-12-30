@@ -108,9 +108,9 @@ button{transition:scale .12s}button:active{scale:.93}
 #fx i{position:absolute;width:calc(6px*var(--s));height:calc(6px*var(--s));border-radius:50%}
 #fx.push i{background:#ff8a3d;box-shadow:0 0 10px 3px #ff3d3d99;animation:ember linear infinite}
 #fx.pull i{width:2px;height:calc(34px*var(--s));background:linear-gradient(transparent,#8fd0ff);box-shadow:0 0 8px #3da5ff;rotate:18deg;animation:zapfall ease-in infinite}
-#fx.legs i{background:#3ddc84;box-shadow:0 0 8px 2px #3ddc8477;border-radius:0 60% 0 60%;width:calc(9px*var(--s));height:calc(9px*var(--s));animation:ember linear infinite}
-#fx.upper i{width:calc(16px*var(--s));height:calc(16px*var(--s));background:radial-gradient(circle,#e3ccffcc,#b57bff44 55%,transparent 70%);animation:drift ease-in-out infinite}
-#fx.lower i{background:#ffb04d;box-shadow:0 0 10px #ff9f2e;rotate:45deg;border-radius:2px;animation:sink linear infinite}
+#fx.legs i{background:#a866ff;box-shadow:0 0 8px 2px #a866ff77;border-radius:0 60% 0 60%;width:calc(9px*var(--s));height:calc(9px*var(--s));animation:ember linear infinite}
+#fx.upper i{width:calc(16px*var(--s));height:calc(16px*var(--s));background:radial-gradient(circle,#caffe0cc,#35e08a44 55%,transparent 70%);animation:drift ease-in-out infinite}
+#fx.lower i{background:#ff8cc3;box-shadow:0 0 10px #ff5fa8;rotate:45deg;border-radius:2px;animation:sink linear infinite}
 #fx.rest i{width:calc(3px*var(--s));height:calc(3px*var(--s));background:#fff;box-shadow:0 0 6px #fff;animation:twinkle ease-in-out infinite}
 @keyframes wave2{to{background-position:28px 0}}
 @keyframes shine{to{translate:100% 0}}
@@ -120,6 +120,20 @@ button{transition:scale .12s}button:active{scale:.93}
 @keyframes drift{50%{translate:26px -40px;opacity:.3}}
 @keyframes sink{from{translate:0 -30vh;opacity:0}20%{opacity:.7}to{translate:-20px 45vh;opacity:0}}
 @keyframes twinkle{50%{opacity:.1;scale:.5}}
+/* glow upgrade */
+@property --day{syntax:'<color>';inherits:true;initial-value:#ff8a2b}
+:root{transition:--day .55s ease}
+button.p{background:var(--day);border-color:var(--day)}
+nav{isolation:isolate}
+nav button{position:relative;z-index:1;transition:color .3s,scale .12s}
+nav button.on{color:#160a1f;box-shadow:none;text-shadow:none}
+#pill{position:absolute;top:8px;left:8px;width:calc((100% - 16px)/6);height:calc(100% - 16px - env(safe-area-inset-bottom,0px));border-radius:99px;background:linear-gradient(120deg,var(--day),color-mix(in srgb,var(--day) 55%,#fff));box-shadow:0 0 18px var(--day),0 0 4px var(--day);transition:translate .5s cubic-bezier(.34,1.56,.64,1);pointer-events:none}
+nav{border-top-color:var(--day);box-shadow:0 -6px 22px color-mix(in srgb,var(--day) 35%,transparent)}
+#app .g4>button{position:relative}
+#app .g4>button.on,body.glass #app .g4>button.on{background:color-mix(in srgb,var(--day) 24%,#12102a);border-color:var(--day);color:#fff;box-shadow:0 0 12px color-mix(in srgb,var(--day) 60%,transparent)}
+#app .g4>button.on::after{content:"";position:absolute;left:18%;right:18%;bottom:3px;height:3px;border-radius:9px;background:#fff;box-shadow:0 0 6px 1px var(--day),0 0 14px 3px var(--day);animation:neon 1.8s ease-in-out infinite}
+body.still #pill,:root:has(body.still){transition:none}body.still #app .g4>button.on::after{animation:none}
+@keyframes neon{50%{opacity:.45;left:28%;right:28%}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}#fx{display:none}}
 </style>
 </head><body>
@@ -558,7 +572,7 @@ function cardio(){
  const past=Object.keys(S.days).filter(k=>k<today&&(S.days[k].cardio||[]).length).sort().reverse().slice(0,10);
  h+=`<div class="card"><h2>History</h2>${past.length?past.map(k=>{const x=S.days[k],c=cardioTotals(x.cardio,weightOn(k)),m=x.tm||{};return `<div style="margin-top:10px"><b>${nice(k)}</b> · ${c.min} min<div class="mut">App: ${c.km} km, ${c.cal} kcal. Treadmill: ${esc(m.km||'–')} km, ${esc(m.cal||'–')} kcal.<br>${x.cardio.map(b=>esc(b.min+' min @ '+b.speed+' km/h, '+b.incline+'%')).join(' → ')}</div></div>`}).join(''):'<p class="mut">Past sessions show up here.</p>'}</div>`;
  return h}
-const VER='29 Dec · v16';
+const VER='30 Dec · v17';
 const clarity=()=>S.main.opt.glass??55;
 const blurPx=()=>S.main.opt.blur??10;
 function glass(){const c=clarity()/100,r=document.documentElement.style;r.setProperty('--ga',(.92-.82*c).toFixed(2));r.setProperty('--gb',blurPx()+'px');document.body.classList.toggle('glass',c>0)}
@@ -624,13 +638,16 @@ function settings(){
   h+=`<div class="row" style="margin-top:10px;flex-wrap:nowrap"><input id="add-${k}" placeholder="New exercise" aria-label="New exercise"><button data-a="addex" data-k="${k}">Add</button></div></div>`}
  return h+`<div class="mut" style="margin-top:12px">App version ${VER}</div>`+picCard()+backupCard()+`<div class="card"><h2>Move my data</h2><div class="mut">Copy on the old app, paste on the new one. Restore replaces what is here.</div><textarea id="bk" rows="3" placeholder="Paste backup here" aria-label="Backup text" style="margin-top:8px"></textarea><div class="row" style="margin-top:8px"><button data-a="backup">Copy backup</button><button data-a="restore">Restore</button></div></div>`;
 }
+const NAV=[['train','Train'],['cardio','Cardio'],['food','Food'],['progress','Progress'],['records','PRs'],['settings','Setup']];
+function navBar(){const nav=$('#nav');if(!$('#pill'))nav.innerHTML='<span id="pill" aria-hidden="true"></span>'+NAV.map(([k,n])=>`<button data-a="tab" data-k="${k}">${n}</button>`).join('');
+ nav.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.k===tab));$('#pill').style.translate=NAV.findIndex(([k])=>k===tab)*100+'% 0'}
 function render(){
- const y=scrollY;glass();
- const COL={push:'#ff4f5e',pull:'#3da5ff',legs:'#3ddc84',upper:'#b57bff',lower:'#ff9f2e',rest:'#43e0d8'};
+ const y=scrollY;glass();document.body.classList.toggle('still',!moving());
+ const COL={push:'#ff8a2b',pull:'#2f9bff',legs:'#a866ff',upper:'#35e08a',lower:'#ff5fa8',rest:'#43e0d8'};
  document.documentElement.style.setProperty('--day',tab==='train'?COL[viewType()]:{cardio:'#ff6fd8',food:'#3ddc84',progress:'#3da5ff',records:'#ffd23f',settings:'#b57bff'}[tab]);
  const src=tab==='train'&&pic(viewType()),wall=$('#wall');wall.hidden=!src;wall.style.backgroundImage=src?`url("${src}")`:'';document.body.classList.toggle('walled',!!src);
  $('#app').innerHTML={train,cardio,food,progress,records,settings}[tab]();
- $('#nav').innerHTML=[['train','Train'],['cardio','Cardio'],['food','Food'],['progress','Progress'],['records','PRs'],['settings','Setup']].map(([k,n])=>`<button data-a="tab" data-k="${k}" class="${k===tab?'on':''}">${n}</button>`).join('');
+ navBar();
  ambience();liven();
  scrollTo(0,y);
 }
