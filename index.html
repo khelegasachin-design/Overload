@@ -217,8 +217,11 @@ window.addEventListener('online',()=>connect());
 function idxOn(d){const a=[...S.main.anchors].reverse().find(a=>a.date<=d)||S.main.anchors[0];return ((a.i+diff(a.date,d))%7+7)%7}
 const typeOn=d=>CYCLE[idxOn(d)];
 const TABS=['Push','Pull','Legs','Rest 1','Upper','Lower','Rest 2'];
-const nextDate=i=>{for(let n=0;n<14;n++)if(idxOn(add(today,n))===i)return add(today,n);return today};
-const viewType=()=>view===null?typeOn(today):CYCLE[view];
+/* today can run a different day without moving the cycle */
+const todayIdx=()=>(S.days[today]||{}).as??idxOn(today);
+const todayType=()=>CYCLE[todayIdx()];
+const nextDate=i=>{if(i===todayIdx())return today;for(let n=1;n<15;n++)if(idxOn(add(today,n))===i)return add(today,n);return today};
+const viewType=()=>view===null?todayType():CYCLE[view];
 const trained=d=>{const x=S.days[d];return !!x&&(x.done||Object.values(x.sets).some(s=>s.some(r=>r.ok)))};
 function streak(){let n=0,d=today;if(typeOn(d)!=='rest'&&!trained(d))d=add(d,-1);
  let rest=0;while(diff('2026-12-24',d)>=0){if(typeOn(d)==='rest')rest++;else if(trained(d)){n+=1+rest;rest=0}else break;d=add(d,-1)}return n}
@@ -241,10 +244,10 @@ function buddy(type,d,date){const mood=type==='rest'?'sleep':d.done?'party':'hyp
 /* Zap's brain: everything he says comes from your own logs */
 const ate=(k,f)=>Math.round(((S.days[k]||{}).food||[]).reduce((a,x)=>a+(+x[f]||0),0));
 const pick=a=>a[Math.floor(Math.random()*a.length)];
-const todayPlan=()=>(S.main.plan[typeOn(today)]||[]).map(p=>{const id=D().swap[typeOn(today)+':'+p.id]||p.id;return {p,id,e:S.main.ex[id]}});
+const todayPlan=()=>(S.main.plan[todayType()]||[]).map(p=>{const id=D().swap[todayType()+':'+p.id]||p.id;return {p,id,e:S.main.ex[id]}});
 const topSet=(e,sets)=>sets.reduce((b,r)=>{const v=x=>(e.body?0:(e.assist?-x.w:+x.w)*1000)+ +x.r;return !b||v(r)>v(b)?r:b},null);
 const setText=(e,r)=>e.body?r.r+' '+unit(e):r.w+' kg × '+r.r;
-function nextUp(){if(typeOn(today)==='rest')return 'Rest day. Sleep well and eat your meals. That is today\'s training.';
+function nextUp(){if(todayType()==='rest')return 'Rest day. Sleep well and eat your meals. That is today\'s training.';
  if(D().done)return 'Workout is done. Now get your food and sleep in.';
  const x=todayPlan().find(x=>doneSets(today,x.id).length<x.p.sets);
  if(!x)return 'Every set is ticked. Hit Finish workout!';
@@ -315,7 +318,7 @@ const ASK=[['now','What do I do now?'],['stats','How am I doing?'],['food','Food
 function askZap(q){zapSay(q==='now'?nextUp():q==='food'?foodLine():q==='stats'?[weekLine(),gains(),trend(),stalled()].filter(Boolean).join(' '):q==='hype'?pick(HYPE):'Ask me about your lifts, food, weight or plan.',q==='hype'?'party':'hype')}
 
 /* daily missions */
-function missions(){const d=D(),rest=typeOn(today)==='rest',T=+S.main.targets.p;
+function missions(){const d=D(),rest=todayType()==='rest',T=+S.main.targets.p;
  const m=[['Log your weight',!!d.weight,'+20 XP'],[T?`Eat ${T} g protein`:'Set a protein target in Food',T?ate(today,'p')>=T:false,'+20 XP'],
   rest?['Rest and recover',true,'']:['Finish your workout',!!d.done,'+50 XP'],['Do the 9 PM diet check',!!d.diet,'+20 XP']];
  const l=level(),next=l.n<2?'headband at level 2':l.n<4?'cape at level 4':l.n<6?'golden aura at level 6':'';
@@ -482,12 +485,13 @@ function tip(e,p,l){if(!l)return 'First time. Pick a weight you can control.';
  return most>=top?`Stay at ${w} kg and get ${top} reps on every set.`:`Stay at ${w} kg and get ${most+1} reps.`}
 
 function train(){
- const vi=view===null?idxOn(today):view,type=CYCLE[vi];
+ const vi=view===null?todayIdx():view,type=CYCLE[vi];
  const d=D(),date=nextDate(vi);
  let h=`<div class="hero${type==='rest'?' night':''}">${art(type)}<div class="row sp"><h1>${type==='rest'?TABS[vi]:NAMES[type]}</h1><div class="big" style="font-size:${Math.min(34,18+streak())}px">🔥 ${streak()}</div></div>
  <div class="mut">${date===today?'Today, ':'Next on '}${nice(date)} · then ${[1,2,3].map(n=>NAMES[typeOn(add(date,n))]).join(', ')}</div></div>
  <div class="g4">${TABS.map((t,i)=>`<button data-a="view" data-i="${i}" class="${i===vi?'on':''}">${t}</button>`).join('')}</div>
- ${date===today?'':'<div class="mut" style="margin-top:8px">You are previewing. Anything you log now saves under today.</div>'}`;
+ ${date===today?'':`<div class="mut" style="margin-top:8px">You are previewing. Anything you log now saves under today.</div>${type==='rest'?'':`<button class="p" data-a="doday" data-i="${vi}" style="width:100%;margin-top:8px">Do ${NAMES[type]} today</button>`}`}
+ ${d.as==null?'':`<div class="card"><div style="color:var(--gold)">Doing ${NAMES[todayType()]} today instead of ${NAMES[typeOn(today)]}. The cycle has not moved, so ${NAMES[typeOn(today)]} comes back on ${nice(nextDate(idxOn(today)))}.</div><button data-a="undoday" style="margin-top:8px">Undo</button></div>`}`;
  h+=buddy(type,d,date)+todayMap(type)+goalMini()+dietCard()+missions()+power()+tools();
  if(type==='rest')return h+`<div class="card"><h2>Rest day</h2><p>No exercises today. Your streak is safe.</p><button class="p" data-a="tab" data-k="food">Log food</button></div>
  <div class="card"><h2>Weight</h2><div class="row" style="flex-wrap:nowrap;margin-top:8px"><input id="w1" inputmode="decimal" placeholder="Today's kg" value="${esc(d.weight??'')}" aria-label="Today's weight"><button class="p" data-a="w1">Save</button></div></div>`;
@@ -572,7 +576,7 @@ function cardio(){
  const past=Object.keys(S.days).filter(k=>k<today&&(S.days[k].cardio||[]).length).sort().reverse().slice(0,10);
  h+=`<div class="card"><h2>History</h2>${past.length?past.map(k=>{const x=S.days[k],c=cardioTotals(x.cardio,weightOn(k)),m=x.tm||{};return `<div style="margin-top:10px"><b>${nice(k)}</b> · ${c.min} min<div class="mut">App: ${c.km} km, ${c.cal} kcal. Treadmill: ${esc(m.km||'–')} km, ${esc(m.cal||'–')} kcal.<br>${x.cardio.map(b=>esc(b.min+' min @ '+b.speed+' km/h, '+b.incline+'%')).join(' → ')}</div></div>`}).join(''):'<p class="mut">Past sessions show up here.</p>'}</div>`;
  return h}
-const VER='30 Dec · v17';
+const VER='1 Jan · v18';
 const clarity=()=>S.main.opt.glass??55;
 const blurPx=()=>S.main.opt.blur??10;
 function glass(){const c=clarity()/100,r=document.documentElement.style;r.setProperty('--ga',(.92-.82*c).toFixed(2));r.setProperty('--gb',blurPx()+'px');document.body.classList.toggle('glass',c>0)}
@@ -665,7 +669,7 @@ function handle(ev){
  if(a==='close'){$('#pop').innerHTML='';return}
  if(a==='askclear')return askClear();
  if(a==='test')toggleTest();
- if(a==='clearday'){Object.assign(D(),{sets:{},swap:{},food:[],note:'',mins:'',done:false,cardio:[],tm:{},diet:'',treat:''});save(today);$('#pop').innerHTML=''}
+ if(a==='clearday'){Object.assign(D(),{sets:{},swap:{},food:[],note:'',mins:'',done:false,cardio:[],tm:{},diet:'',treat:''});delete D().as;save(today);$('#pop').innerHTML=''}
  if(a==='clearex'){delete D().sets[id];if(!Object.values(D().sets).some(x=>x.some(r=>r.ok)))D().done=false;save(today)}
  if(a==='addblock'){const b={};for(const f of ['min','speed','incline'])b[f]=parseFloat($('#c-'+f).value.replace(',','.'));if(!(b.min>0&&b.speed>0))return;b.incline=b.incline>0?b.incline:0;(D().cardio||(D().cardio=[])).push(b);save(today)}
  if(a==='delblock'){D().cardio.splice(i,1);save(today)}
@@ -701,6 +705,8 @@ function handle(ev){
  if(a==='w1'){if(setWeight($('#w1').value))render();return}
  if(a==='tab'){tab=k;view=null;scrollTo(0,0)}
  if(a==='view')view=i;
+ if(a==='doday'){if(i===idxOn(today))delete D().as;else D().as=i;save(today);view=null;scrollTo(0,0)}
+ if(a==='undoday'){delete D().as;save(today);view=null}
  if(a==='swapopen'){$('#sw'+n).hidden=!$('#sw'+n).hidden;return}
  if(a==='newswap'){const v=$('#new'+n).value.trim();if(!v)return;swapTo(k,exId(v),$('#keep'+n).value)}
  if(a==='tick'){const r=setRow(id,i),e=S.main.ex[id],l=last(id);
